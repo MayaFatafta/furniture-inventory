@@ -1,0 +1,45 @@
+Test run: 11 Dec 2026 21:33 UTC, PHP 8.3.6, 10.11.14-MariaDB-0ubuntu0.24.04.1, PHP built-in server with 4 workers
+Service-level rule tests
+PASS  ST-01  Receipt increases the balance by exactly the quantity and advances the revision
+PASS  ST-02  Issue larger than the stock is refused and changes nothing
+PASS  ST-03  Zero, negative and decimal quantities are refused
+PASS  ST-04  Missing reference and future dates are refused
+PASS  ST-05  Archived products cannot receive stock
+PASS  LS-01  Low stock means strictly below minimum; equal is not low
+PASS  PC-01  Count submission records the difference but leaves stock unchanged
+PASS  PC-02  Counted quantity of zero is accepted; negative is refused
+PASS  PC-03  Approving a non-zero count posts exactly one linked Cycle Count Variance adjustment
+PASS  PC-04  Approving a zero-difference count records the decision but posts no movement
+PASS  PC-05  A count outdated by a later movement requires a recount and creates no adjustment
+PASS  PC-06  Outdated even when later movements return the balance to the same quantity
+PASS  PC-07  Rejecting a count leaves stock unchanged; a second decision is refused
+PASS  PC-08  Only a Store Manager can decide, and a reason is required
+PASS  AR-01  A correction request is Pending and leaves stock unchanged
+PASS  AR-02  Only one open correction per movement; other users' and adjustment movements cannot be corrected
+PASS  AR-03  Correction of an issue gives the right sign (issued 1, should be 2 => -1)
+PASS  AR-04  Write-off above the recorded balance, zero quantity or wrong reason is refused
+PASS  AR-05  Approval posts exactly one Adjustment linked to the request and the original movement
+PASS  AR-06  A repeated decision on the same request is refused without a second movement
+PASS  AR-07  Rejection records the reason and leaves stock unchanged
+PASS  AR-08  A request outdated by a later movement becomes Stale with no movement
+PASS  AR-09  A Clerk or Administrator cannot decide a request
+PASS  DB-01  Database unique key blocks a second movement for the same request
+PASS  DB-02  Database CHECK constraints reject a wrong-signed or unlinked movement
+PASS  PM-01  Duplicate product codes and invalid prices are refused; new products start at zero
+PASS  PM-02  A product with history cannot be deleted; an unused one can
+PASS  PM-03  A category used by an archived product cannot be deleted; an unused one can
+PASS  UA-01  Accounts with history cannot be deleted; Administrator cannot deactivate self
+PASS  RP-01  Movement report includes archived products and the export uses the same filtered rows
+
+HTTP tests against http://127.0.0.1:8080/index.php
+PASS  HT-01  Protected pages redirect to sign-in without a session
+PASS  HT-02  Wrong password and inactive accounts are refused
+PASS  HT-03  A Manager posting a receipt directly is denied (403) and no movement is created
+PASS  HT-04  Clerk and Administrator cannot export reports
+PASS  HT-05  A form without the CSRF token is refused
+PASS  HT-06  Deactivating an account ends its open session on the next request
+PASS  HT-07  CSV export contains every matching row plus filter, user and time headers
+PASS  HT-08  Two Managers approving the same request at the same moment create one movement
+PASS  HT-09  Simultaneous issues that together exceed stock never make the balance negative
+
+39 passed, 0 failed. The database was reloaded from schema.sql.
