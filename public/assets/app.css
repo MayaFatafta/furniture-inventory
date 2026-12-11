@@ -73,7 +73,7 @@ a.btn{text-decoration:none}
 .btn.sm{padding:6px 10px;font-size:12.5px;margin:0 4px 0 0}
 .inline{display:inline}
 .filters{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-bottom:14px}
-.filters .f{margin:0;min-width:170px}
+.filters .f{margin:0;min-width:150px}
 .flash{border-radius:8px;padding:12px 16px;margin-bottom:14px;font-size:14px}
 .flash.ok{background:#e3f4ee;border:1px solid #b5e0cf;color:#16704f}
 .flash.err{background:#fbe5e5;border:1px solid #efc2c2;color:#9b2c2c}
@@ -93,6 +93,8 @@ a.btn{text-decoration:none}
  .mbar nav.open{display:block;white-space:normal;-webkit-mask-image:none}.mbar nav.open a{display:block;border-radius:6px;margin:4px 0}
  .mbar .menu{cursor:pointer}
  .filters .f{min-width:100%}
+ .btn,button.btn{width:100%}
+ .btn.sm{width:auto;display:inline-block;padding:7px 10px}
  td.num{text-align:right}
 }
 @media print{.side,.mbar,.filters,.btn{display:none}.head,.main{margin-left:0}}

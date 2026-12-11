@@ -254,7 +254,13 @@ UPDATE furniture_products p
 -- The display lamp is discontinued: zero stock with history, so it is archived rather than deleted.
 UPDATE furniture_products SET status = 'Archived' WHERE product_id = 13;
 
+-- One request that has waited several days, so the review-ageing highlight (FR29) can be seen.
+INSERT INTO adjustment_requests (product_id, requested_by_user_id, request_type, reason_code, original_movement_id, proposed_quantity_change,
+  explanation, recorded_stock_revision, submitted_at, status) VALUES
+ (4,6,'Write-off','Damaged Goods',NULL,-1,'Torn seat found when unpacking for display; photo kept in the stock-room folder.',1,'2026-12-07 09:20:00','Pending');
+
 INSERT INTO audit_records (user_id, action, entity_type, entity_id, outcome, details, recorded_at) VALUES
  (1,'Create user','user',7,'Success','Samir Nasser, Stock Clerk','2026-11-01 08:10:00'),
  (1,'Deactivate user','user',4,'Success','Omar Saleh left the business','2026-11-28 09:00:00'),
- (3,'Archive product','product',13,'Success','FUR-430 Display lamp','2026-11-06 10:00:00');
+ (3,'Archive product','product',13,'Success','FUR-430 Display lamp','2026-11-06 10:00:00'),
+ (6,'Request write-off','request',1,'Success','FUR-210 −1, Damaged Goods','2026-12-07 09:20:00');
