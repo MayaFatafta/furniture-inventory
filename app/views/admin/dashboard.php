@@ -1,0 +1,6 @@
+<h2>Administrator workspace</h2><p class="sub">Manage accounts, roles and settings. Inventory actions are not available to this role.</p>
+<div class="grid g3"><div class="card kpi">Active accounts<b><?= (int)$users['active'] ?></b></div><div class="card kpi">Inactive accounts<b><?= (int)$users['inactive'] ?></b></div><div class="card kpi">Report time zone<b style="font-size:20px"><?= e(Settings::timeZone()) ?></b></div></div>
+<div class="card"><h3>Administration</h3><a class="btn p" href="<?= e(url('accounts')) ?>">User accounts</a><a class="btn" href="<?= e(url('settings')) ?>">Application settings</a><a class="btn" href="<?= e(url('admin_audit')) ?>">Admin audit</a></div>
+<div class="card"><h3>Latest account, settings and sign-in activity</h3><div class="tw"><table><thead><tr><th>When</th><th>User</th><th>Action</th><th>Outcome</th><th>Details</th></tr></thead><tbody>
+<?php foreach (array_slice($recent, 0, 6) as $a): ?><tr><td data-l="When"><?= e(fmt_dt($a['recorded_at'], 'd M H:i')) ?></td><td data-l="User"><?= e($a['full_name']) ?></td><td data-l="Action"><?= e($a['action']) ?></td><td data-l="Outcome"><?= status_badge($a['outcome']) ?></td><td data-l="Details"><?= e($a['details']) ?></td></tr><?php endforeach; ?>
+</tbody></table></div></div>
