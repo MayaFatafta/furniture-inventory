@@ -98,3 +98,4 @@ a.btn{text-decoration:none}
  td.num{text-align:right}
 }
 @media print{.side,.mbar,.filters,.btn{display:none}.head,.main{margin-left:0}}
+.pager{display:flex;gap:8px;align-items:center;margin:10px 0}

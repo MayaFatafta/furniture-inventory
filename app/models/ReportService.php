@@ -16,7 +16,7 @@ final class ReportService
     }
 
     /** FR11: complete history, including archived products and deactivated users. */
-    public static function movements(array $f): array
+    public static function movements(array $f, ?int $limit = null, int $offset = 0): array
     {
         $sql = "SELECT m.*, p.product_code, p.product_name, p.status AS product_status, u.full_name AS recorded_by,
                        ar.request_id, ar.original_movement_id, rq.full_name AS requester,
@@ -36,7 +36,20 @@ final class ReportService
         if (($f['product'] ?? '') !== '') { $sql .= ' AND m.product_id = ?'; $p[] = (int)$f['product']; }
         if (in_array($f['type'] ?? '', ['Incoming', 'Outgoing', 'Adjustment'], true)) { $sql .= ' AND m.movement_type = ?'; $p[] = $f['type']; }
         $sql .= ' ORDER BY m.transaction_date DESC, m.movement_id DESC';
+        if ($limit !== null) $sql .= ' LIMIT ' . max(1, $limit) . ' OFFSET ' . max(0, $offset);
         return Database::all($sql, $p);
+    }
+
+    /** Number of movements matching the filters (for paging the on-screen report; exports always use every row). */
+    public static function movementCount(array $f): int
+    {
+        $sql = 'SELECT COUNT(*) FROM stock_movements m WHERE 1=1';
+        $p = [];
+        if (($f['from'] ?? '') !== '' && ($d = local_to_utc($f['from'] . 'T00:00'))) { $sql .= ' AND m.transaction_date >= ?'; $p[] = $d; }
+        if (($f['to'] ?? '') !== '' && ($d = local_to_utc($f['to'] . 'T23:59'))) { $sql .= ' AND m.transaction_date <= ?'; $p[] = gmdate('Y-m-d H:i:59', strtotime($d)); }
+        if (($f['product'] ?? '') !== '') { $sql .= ' AND m.product_id = ?'; $p[] = (int)$f['product']; }
+        if (in_array($f['type'] ?? '', ['Incoming', 'Outgoing', 'Adjustment'], true)) { $sql .= ' AND m.movement_type = ?'; $p[] = $f['type']; }
+        return (int)Database::value($sql, $p);
     }
 
     /** Who is responsible for a movement, as shown on screen and in exports. */

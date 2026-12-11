@@ -18,4 +18,5 @@
 <?php if (!$rows): ?><tr><td colspan="<?= count($cols) ?>" class="empty">No rows match these filters.</td></tr><?php endif; ?>
 <?php foreach ($rows as $r): ?><tr><?php foreach ($cols as $h => $fn): $v = (string)$fn($r); ?><td data-l="<?= e($h) ?>"><?= in_array($h, ['Status'], true) ? status_badge($v) : e($v) ?></td><?php endforeach; ?></tr><?php endforeach; ?>
 </tbody></table></div>
-<p class="muted"><?= count($rows) ?> row<?= count($rows) === 1 ? '' : 's' ?>. Times are shown in <?= e(Settings::timeZone()) ?>.<?= $report === 'movements' ? ' A correction is a new linked Adjustment; the original entry stays unchanged.' : '' ?></p>
+<?php if ($pages > 1): ?><div class="pager"><?php if ($pageNo > 1): ?><a class="btn sm" href="<?= e(url($page, $q + ['p' => $pageNo - 1])) ?>">Previous</a><?php endif; ?> Page <?= $pageNo ?> of <?= $pages ?> <?php if ($pageNo < $pages): ?><a class="btn sm" href="<?= e(url($page, $q + ['p' => $pageNo + 1])) ?>">Next</a><?php endif; ?></div><?php endif; ?>
+<p class="muted"><?= $total ?> matching row<?= $total === 1 ? '' : 's' ?><?= $pages > 1 ? ', 100 per page; exports contain all of them' : '' ?>. Times are shown in <?= e(Settings::timeZone()) ?>.<?= $report === 'movements' ? ' A correction is a new linked Adjustment; the original entry stays unchanged.' : '' ?></p>
