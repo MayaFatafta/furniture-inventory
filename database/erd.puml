@@ -1,11 +1,11 @@
 @startuml
 !pragma layout dot
-skinparam dpi 170
+skinparam dpi 200
 skinparam defaultFontName Arial
 skinparam shadowing false
 skinparam linetype ortho
-skinparam nodesep 70
-skinparam ranksep 90
+skinparam nodesep 35
+skinparam ranksep 55
 hide circle
 hide stereotype
 hide methods
@@ -21,104 +21,104 @@ skinparam class<<new>> {
   BorderColor #B8860B
 }
 entity "roles" as roles {
-  **role_id** : BIGINT(20) UNSIGNED NOT NULL [PK]
+  **role_id** : BIGINT UNSIGNED NOT NULL [PK]
   --
   role_name : VARCHAR(30) NOT NULL [UK]
 }
 entity "users" as users {
-  **user_id** : BIGINT(20) UNSIGNED NOT NULL [PK]
+  **user_id** : BIGINT UNSIGNED NOT NULL [PK]
   --
-  role_id : BIGINT(20) UNSIGNED NOT NULL [FK]
+  role_id : BIGINT UNSIGNED NOT NULL [FK]
   full_name : VARCHAR(120) NOT NULL 
   email : VARCHAR(254) NOT NULL [UK]
   password_hash : VARCHAR(255) NOT NULL 
   account_status : VARCHAR(10) NOT NULL 
 }
 entity "application_settings" as application_settings {
-  **setting_id** : BIGINT(20) UNSIGNED NOT NULL [PK]
+  **setting_id** : BIGINT UNSIGNED NOT NULL [PK]
   --
   setting_name : VARCHAR(100) NOT NULL [UK]
   setting_value : TEXT NOT NULL 
-  updated_by_user_id : BIGINT(20) UNSIGNED NOT NULL [FK]
+  updated_by_user_id : BIGINT UNSIGNED NOT NULL [FK]
   updated_at : DATETIME NOT NULL 
 }
 entity "audit_records" as audit_records {
-  **audit_id** : BIGINT(20) UNSIGNED NOT NULL [PK]
+  **audit_id** : BIGINT UNSIGNED NOT NULL [PK]
   --
-  user_id : BIGINT(20) UNSIGNED NOT NULL [FK]
+  user_id : BIGINT UNSIGNED NOT NULL [FK]
   action : VARCHAR(80) NOT NULL 
   entity_type : VARCHAR(50) NOT NULL 
-  entity_id : BIGINT(20) UNSIGNED NOT NULL 
+  entity_id : BIGINT UNSIGNED NOT NULL 
   outcome : VARCHAR(10) NOT NULL 
   details : VARCHAR(255) 
   recorded_at : DATETIME NOT NULL 
 }
 entity "categories" as categories {
-  **category_id** : BIGINT(20) UNSIGNED NOT NULL [PK]
+  **category_id** : BIGINT UNSIGNED NOT NULL [PK]
   --
   category_name : VARCHAR(100) NOT NULL [UK]
   active : BOOLEAN NOT NULL 
 }
 entity "furniture_products" as furniture_products {
-  **product_id** : BIGINT(20) UNSIGNED NOT NULL [PK]
+  **product_id** : BIGINT UNSIGNED NOT NULL [PK]
   --
-  category_id : BIGINT(20) UNSIGNED NOT NULL [FK]
+  category_id : BIGINT UNSIGNED NOT NULL [FK]
   product_code : VARCHAR(50) NOT NULL [UK]
   product_name : VARCHAR(150) NOT NULL 
   price : DECIMAL(12,2) NOT NULL 
-  current_quantity : INT(11) NOT NULL 
-  minimum_stock_level : INT(11) NOT NULL 
-  stock_revision : BIGINT(20) UNSIGNED NOT NULL 
+  current_quantity : INT NOT NULL 
+  minimum_stock_level : INT NOT NULL 
+  stock_revision : BIGINT UNSIGNED NOT NULL 
   status : VARCHAR(10) NOT NULL 
 }
 entity "physical_counts" as physical_counts {
-  **count_id** : BIGINT(20) UNSIGNED NOT NULL [PK]
+  **count_id** : BIGINT UNSIGNED NOT NULL [PK]
   --
-  product_id : BIGINT(20) UNSIGNED NOT NULL [FK]
-  submitted_by_user_id : BIGINT(20) UNSIGNED NOT NULL [FK]
-  recorded_quantity : INT(11) NOT NULL 
-  counted_quantity : INT(11) NOT NULL 
-  recorded_stock_revision : BIGINT(20) UNSIGNED NOT NULL 
+  product_id : BIGINT UNSIGNED NOT NULL [FK]
+  submitted_by_user_id : BIGINT UNSIGNED NOT NULL [FK]
+  recorded_quantity : INT NOT NULL 
+  counted_quantity : INT NOT NULL 
+  recorded_stock_revision : BIGINT UNSIGNED NOT NULL 
   submitted_at : DATETIME NOT NULL 
   status : VARCHAR(20) NOT NULL 
   note : TEXT 
 }
 entity "count_decisions" as count_decisions {
-  **decision_id** : BIGINT(20) UNSIGNED NOT NULL [PK]
+  **decision_id** : BIGINT UNSIGNED NOT NULL [PK]
   --
-  count_id : BIGINT(20) UNSIGNED NOT NULL [FK,UK]
-  reviewed_by_user_id : BIGINT(20) UNSIGNED NOT NULL [FK]
+  count_id : BIGINT UNSIGNED NOT NULL [FK,UK]
+  reviewed_by_user_id : BIGINT UNSIGNED NOT NULL [FK]
   decision_type : VARCHAR(10) NOT NULL 
   reason : TEXT NOT NULL 
   decided_at : DATETIME NOT NULL 
 }
 entity "stock_movements" as stock_movements {
-  **movement_id** : BIGINT(20) UNSIGNED NOT NULL [PK]
+  **movement_id** : BIGINT UNSIGNED NOT NULL [PK]
   --
-  product_id : BIGINT(20) UNSIGNED NOT NULL [FK]
-  recorded_by_user_id : BIGINT(20) UNSIGNED NOT NULL [FK]
-  decision_id : BIGINT(20) UNSIGNED [FK,UK]
-  adjustment_request_id : BIGINT(20) UNSIGNED [FK,UK]
+  product_id : BIGINT UNSIGNED NOT NULL [FK]
+  recorded_by_user_id : BIGINT UNSIGNED NOT NULL [FK]
+  decision_id : BIGINT UNSIGNED [FK,UK]
+  adjustment_request_id : BIGINT UNSIGNED [FK,UK]
   movement_type : VARCHAR(10) NOT NULL 
-  quantity_change : INT(11) NOT NULL 
+  quantity_change : INT NOT NULL 
   transaction_date : DATETIME NOT NULL 
   recorded_at : DATETIME NOT NULL 
   reason_or_reference : VARCHAR(255) NOT NULL 
 }
 entity "adjustment_requests" as adjustment_requests <<new>> {
-  **request_id** : BIGINT(20) UNSIGNED NOT NULL [PK]
+  **request_id** : BIGINT UNSIGNED NOT NULL [PK]
   --
-  product_id : BIGINT(20) UNSIGNED NOT NULL [FK]
-  requested_by_user_id : BIGINT(20) UNSIGNED NOT NULL [FK]
+  product_id : BIGINT UNSIGNED NOT NULL [FK]
+  requested_by_user_id : BIGINT UNSIGNED NOT NULL [FK]
   request_type : VARCHAR(10) NOT NULL 
   reason_code : VARCHAR(30) NOT NULL 
-  original_movement_id : BIGINT(20) UNSIGNED [FK]
-  proposed_quantity_change : INT(11) NOT NULL 
+  original_movement_id : BIGINT UNSIGNED [FK]
+  proposed_quantity_change : INT NOT NULL 
   explanation : TEXT NOT NULL 
-  recorded_stock_revision : BIGINT(20) UNSIGNED NOT NULL 
+  recorded_stock_revision : BIGINT UNSIGNED NOT NULL 
   submitted_at : DATETIME NOT NULL 
   status : VARCHAR(10) NOT NULL 
-  reviewed_by_user_id : BIGINT(20) UNSIGNED [FK]
+  reviewed_by_user_id : BIGINT UNSIGNED [FK]
   decision_reason : TEXT 
   decided_at : DATETIME 
 }
