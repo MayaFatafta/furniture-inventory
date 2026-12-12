@@ -10,15 +10,28 @@ WIN = platform.system() == "Windows"
 for _s in (sys.stdout, sys.stderr):
     try: _s.reconfigure(encoding="utf-8", errors="replace")
     except AttributeError: pass
+def _xampp():
+    """First XAMPP folder found on Windows (C:\\xampp2, then C:\\xampp)."""
+    for d in (r"C:\xampp2", r"C:\xampp"):
+        if os.path.isdir(d): return d
+    return r"C:\xampp"
+def _client_exe(x):
+    for name in ("mysql.exe", "mariadb.exe"):
+        p = os.path.join(x, "mysql", "bin", name)
+        if os.path.exists(p): return p
+    return os.path.join(x, "mysql", "bin", "mysql.exe")
+
 def configure(description, default_out):
     global ARGS, BASE, HOST, OUT, SHOTS, CLIENT
     ap = argparse.ArgumentParser(description=description)
-    ap.add_argument("--base", default="http://127.0.0.1:8080/index.php", help="full URL of public/index.php")
-    ap.add_argument("--mysql", default=r"C:\xampp\mysql\bin\mysql.exe" if WIN else "sudo mariadb",
+    X = _xampp() if WIN else ""
+    app_url = "http://localhost/" + os.path.basename(APP) + "/public/index.php"
+    ap.add_argument("--base", default=app_url if WIN else "http://127.0.0.1:8080/index.php", help="full URL of public/index.php")
+    ap.add_argument("--mysql", default=_client_exe(X) if WIN else "sudo mariadb",
                     help="database client command (XAMPP: C:\\xampp2\\mysql\\bin\\mysql.exe)")
     ap.add_argument("--db-user", default="root" if WIN else "", help="database user (XAMPP default root; empty = client default)")
     ap.add_argument("--db-pass", default="", help="database password (XAMPP default: empty)")
-    ap.add_argument("--php", default=r"C:\xampp\php\php.exe" if WIN else "php", help="php executable, only used to record the version")
+    ap.add_argument("--php", default=os.path.join(X, "php", "php.exe") if WIN else "php", help="php executable, only used to record the version")
     ap.add_argument("--browser", default="msedge" if WIN else "chrome",
                     help="msedge, chrome (installed browsers), chromium (Playwright's own) or a path to a browser executable")
     ap.add_argument("--out", default=default_out, help="folder for results and screenshots")
@@ -51,7 +64,10 @@ def configure(description, default_out):
     return ARGS
 
 def client(args, stdin=None):
-    r = subprocess.run(CLIENT + args, input=stdin, capture_output=True, text=True, encoding="utf-8")
+    try:
+        r = subprocess.run(CLIENT + args, input=stdin, capture_output=True, text=True, encoding="utf-8")
+    except FileNotFoundError:
+        sys.exit(f"Database client not found: {CLIENT[0]}\nPass the right one with --mysql, e.g. --mysql C:\\xampp2\\mysql\\bin\\mysql.exe")
     if r.returncode: raise RuntimeError(f"database client failed: {r.stderr.strip()}")
     return r.stdout
 def sql(q):
