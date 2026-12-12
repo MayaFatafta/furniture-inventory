@@ -225,7 +225,7 @@ if ($base !== '') {
         $jar = tempnam(sys_get_temp_dir(), 'fis');
         return new class($base, $jar) {
             public function __construct(public string $base, public string $jar) {}
-            public function req(string $page, array $post = null, array $q = []): array {
+            public function req(string $page, ?array $post = null, array $q = []): array {
                 $ch = curl_init($this->base . '?' . http_build_query(['page' => $page] + $q));
                 curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_COOKIEJAR => $this->jar, CURLOPT_COOKIEFILE => $this->jar, CURLOPT_FOLLOWLOCATION => true]);
                 if ($post !== null) { curl_setopt($ch, CURLOPT_POST, true); curl_setopt($ch, CURLOPT_POSTFIELDS, http_build_query($post)); }

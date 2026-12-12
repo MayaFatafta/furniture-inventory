@@ -1,6 +1,6 @@
 # Furniture Inventory and Stock Management System
 
-A PHP 8.2 / MariaDB web application built from the Software Design Document (SDD v1.4).
+A PHP / MariaDB web application built from the Software Design Document (SDD v1.4). It runs on PHP 8.2 or later; the production target is **PHP 8.4** (see *PHP versions* below).
 It runs locally in XAMPP with no extra libraries: the PDF export uses a small built-in writer (`lib/SimplePdf.php`).
 
 ## What it does
@@ -15,7 +15,7 @@ Both the Manager and Clerk dashboards show the low-stock popup (FR23).
 
 ## Install in XAMPP (Windows)
 
-1. Install XAMPP 8.2 (Apache, MariaDB, PHP 8.2) and start **Apache** and **MySQL** in the XAMPP Control Panel.
+1. Install XAMPP 8.4 (Apache, MariaDB, PHP 8.4) and start **Apache** and **MySQL** in the XAMPP Control Panel.
 2. Copy this whole folder to `C:\xampp\htdocs\furniture-inventory`.
 3. Create the database: open <http://localhost/phpmyadmin>, choose **Import**, pick `database/schema.sql` and click **Import**.
    (Or from a command prompt: `C:\xampp\mysql\bin\mysql.exe -u root < C:\xampp\htdocs\furniture-inventory\database\schema.sql`)
@@ -32,6 +32,18 @@ Both the Manager and Clerk dashboards show the low-stock popup (FR23).
 | Store Manager | rana@furnitureco.example (also karim@) | Manager123! |
 | Stock Clerk | samir@furnitureco.example (also huda@, tariq@) | Clerk123! |
 | Stock Clerk (inactive) | omar@furnitureco.example | Clerk123! |
+
+## PHP versions
+
+PHP 8.2 receives security fixes only until 31 December 2026 (<https://www.php.net/supported-versions.php>), so the shop computer should use XAMPP with **PHP 8.4** (security support until 31 December 2028).
+
+| Version | Status |
+|---|---|
+| PHP 8.3.6 + MariaDB 10.11 (development sandbox) | 30 rule tests and 9 HTTP tests pass (re-run 12 Dec 2026 after the 8.4 changes) |
+| PHP 8.2.12 + MariaDB 10.4.32 (XAMPP, Windows) | 30 rule tests pass; served by Apache (12 Dec 2026) |
+| PHP 8.4 (XAMPP, Windows) | Code checked with PHPCompatibility for 8.2 to 8.4 and the two 8.4 deprecations fixed. **Not yet run on PHP 8.4**: run both test commands below in XAMPP 8.4 on a test database before using it for real data. |
+
+Changes made for PHP 8.4: CSV export passes the `$escape` argument to `fputcsv()` explicitly (empty, so quoting follows RFC 4180), and the test helper's nullable parameter is declared as `?array`.
 
 ## Project structure (MVC without a framework)
 
