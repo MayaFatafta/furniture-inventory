@@ -61,7 +61,19 @@ def configure(description, default_out):
     if ARGS.db_user: CLIENT += ["-u", ARGS.db_user]
     if ARGS.db_pass: CLIENT += [f"-p{ARGS.db_pass}"]
 
+    _single_run_lock()
     return ARGS
+
+def _single_run_lock():
+    """Refuse to start while another browser-test run is using the same database: two runs reset and change
+    the same data and spoil each other's results."""
+    import atexit, time
+    lock = os.path.join(APP, "tests", ".browser-test-running")
+    if os.path.exists(lock) and time.time() - os.path.getmtime(lock) < 45 * 60:
+        sys.exit("Another test run (run_plan.py or scenario.py) is still running on this database. "
+                 "Wait for it to finish, or delete " + lock + " if it crashed.")
+    open(lock, "w").write(str(os.getpid()))
+    atexit.register(lambda: os.path.exists(lock) and os.remove(lock))
 
 def client(args, stdin=None):
     try:

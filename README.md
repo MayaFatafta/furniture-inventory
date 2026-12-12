@@ -75,7 +75,7 @@ which XAMPP enables by default.
 
 ## Backups (NFR7, NFR8, risk DEV9)
 
-* Run `scripts\backup.bat` at the end of each working day. It writes a dated `.sql` file to `backups\`.
+* Run `scripts\backup.bat` at the end of each working day. It writes a dated `.sql` file to `backups\`. It finds XAMPP in `C:\xampp2` or `C:\xampp`; for another folder run `set XAMPP=D:\xampp` first. Use `scripts\backup.bat nopause` in Task Scheduler.
 * Once a week copy the `backups` folder to a USB drive or cloud folder kept away from this computer.
 * To restore: `scripts\restore.bat backups\furniture_inventory_YYYY-MM-DD_HHMM.sql` (this replaces the current data).
 * Try a restore at least once at handover so the Administrator knows it works.
