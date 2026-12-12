@@ -1,3 +1,10 @@
 config/config.local.php
 *.log
 /backups/
+
+# Browser test output
+tests/plan/output/
+tests/browser/output/
+plan-results-*.zip
+php84-plan-results.zip
+__pycache__/
