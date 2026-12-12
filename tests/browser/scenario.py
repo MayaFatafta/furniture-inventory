@@ -1,11 +1,21 @@
-import sys, os, subprocess, shutil
-sys.path.insert(0, "/tmp/scen")
-from lib import *
+r"""
+Browser scenario that takes the report's application screenshots (section 9.2) and sample exports.
+It RESETS the database from database/schema.sql. Same options as tests/plan/run_plan.py, for example on Windows:
+  py tests\browser\scenario.py --base http://localhost/furniture-inventory-main/public/index.php --mysql C:\xampp2\mysql\bin\mysql.exe
+Screenshots go to <out>/shots and exports to <out>/exports (default tests/browser/output).
+"""
+import sys, os
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import env, lib
+from lib import App, sync_playwright
+
+ARGS = env.configure("Take the report screenshots with the browser scenario.", os.path.join(env.APP, "tests", "browser", "output"))
+BASE = env.BASE
+EXPORTS = os.path.join(env.OUT, "exports")
 
 def run():
-    subprocess.run("sudo mariadb < /tmp/app/database/schema.sql", shell=True, check=True)
-    os.makedirs(SHOTS, exist_ok=True)
-    os.makedirs("/tmp/exports", exist_ok=True)
+    env.reset()
+    os.makedirs(EXPORTS, exist_ok=True)
     with sync_playwright() as pw:
         a = App(pw); P = a.page
         # ---- sign-in screen and a failed sign-in for the inactive account
@@ -115,13 +125,13 @@ def run():
         for kind in ("csv", "pdf"):
             with P.expect_download() as d:
                 P.click("text=" + ("Download CSV" if kind == "csv" else "Save as PDF"))
-            d.value.save_as(f"/tmp/exports/movement-history.{kind}")
+            d.value.save_as(os.path.join(EXPORTS, f"movement-history.{kind}"))
         a.go("report_movements", type="Adjustment")
         with P.expect_download() as d: P.click("text=Download CSV")
-        d.value.save_as("/tmp/exports/movement-history-adjustments.csv")
+        d.value.save_as(os.path.join(EXPORTS, "movement-history-adjustments.csv"))
         a.go("reports")
         with P.expect_download() as d: P.click("text=Save as PDF")
-        d.value.save_as("/tmp/exports/current-stock.pdf")
+        d.value.save_as(os.path.join(EXPORTS, "current-stock.pdf"))
         a.go("stock_audit"); a.shot("m_audit")
 
         # ---- Clerk sees the decisions
@@ -158,6 +168,7 @@ def run():
         t.go("report_movements"); t.shot("r_m_rep_mov_tablet", False)
         t.go("products"); t.shot("r_m_products_tablet", False)
         t.close()
-    print("SCENARIO OK")
+    env.reset()
+    print(f"SCENARIO OK. Screenshots: {env.SHOTS}")
 
 run()

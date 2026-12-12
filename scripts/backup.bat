@@ -1,11 +1,22 @@
 @echo off
 REM Dated backup of the furniture_inventory database for XAMPP on Windows (NFR7, NFR8, risk DEV9).
 REM Run it at the end of each working day. Copy the backups folder to a USB drive or cloud folder each week.
-set XAMPP=C:\xampp
+REM XAMPP folder: set XAMPP before running (for example  set XAMPP=D:\xampp ), otherwise
+REM C:\xampp2 and then C:\xampp are tried. Add  nopause  as the first argument for scheduled runs.
+setlocal
+if not defined XAMPP if exist "C:\xampp2\mysql\bin" set XAMPP=C:\xampp2
+if not defined XAMPP set XAMPP=C:\xampp
+set DUMP=%XAMPP%\mysql\bin\mysqldump.exe
+if not exist "%DUMP%" set DUMP=%XAMPP%\mysql\bin\mariadb-dump.exe
+if not exist "%DUMP%" (echo Backup FAILED: no mysqldump.exe in %XAMPP%\mysql\bin. Set XAMPP to your XAMPP folder. & goto :end_fail)
 set OUT=%~dp0..\backups
 if not exist "%OUT%" mkdir "%OUT%"
 for /f %%i in ('powershell -NoProfile -Command "Get-Date -Format yyyy-MM-dd_HHmm"') do set STAMP=%%i
-"%XAMPP%\mysql\bin\mysqldump.exe" -u root --single-transaction --routines --databases furniture_inventory > "%OUT%\furniture_inventory_%STAMP%.sql"
-if errorlevel 1 (echo Backup FAILED. Check that MySQL is running in XAMPP and that XAMPP is in C:\xampp. & pause & exit /b 1)
+"%DUMP%" -u root --single-transaction --routines --databases furniture_inventory > "%OUT%\furniture_inventory_%STAMP%.sql"
+if errorlevel 1 (echo Backup FAILED. Check that MySQL is running in XAMPP ^(%XAMPP%^). & goto :end_fail)
 echo Backup saved to %OUT%\furniture_inventory_%STAMP%.sql
-pause
+if /i not "%~1"=="nopause" pause
+exit /b 0
+:end_fail
+if /i not "%~1"=="nopause" pause
+exit /b 1

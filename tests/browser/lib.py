@@ -2,11 +2,13 @@ import re, os
 from playwright.sync_api import sync_playwright, expect
 BASE = "http://127.0.0.1:8080/index.php"
 SHOTS = "/tmp/shots"
+# How to start the browser. The test-plan runner overrides this (for example channel "msedge" on Windows).
+LAUNCH = {"executable_path": "/usr/bin/google-chrome", "args": ["--no-sandbox"]}
 PW = {"leila":"Admin123!","rana":"Manager123!","karim":"Manager123!","samir":"Clerk123!","huda":"Clerk123!","tariq":"Clerk123!","omar":"Clerk123!"}
 
 class App:
     def __init__(self, pw, w=1440, h=900, mobile=False):
-        self.browser = pw.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox"])
+        self.browser = pw.chromium.launch(**LAUNCH)
         self.ctx = self.browser.new_context(viewport={"width": w, "height": h}, accept_downloads=True,
                                             device_scale_factor=1 if w >= 1200 else 2, is_mobile=mobile, has_touch=mobile)
         self.page = self.ctx.new_page()

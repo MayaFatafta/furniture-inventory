@@ -1,25 +1,47 @@
-"""
+r"""
 Test-plan runner for the report's Table 3 (browser and HTTP cases that the PHP rule tests do not cover).
-It drives the running application in Chrome with Playwright, checks results against the database,
-and writes results.json plus screenshots. It RESETS the database from database/schema.sql.
+It drives the running application in a Chromium browser (Edge or Chrome) with Playwright, checks results
+against the database, and writes results.json, perf.json and screenshots. It RESETS the database from
+database/schema.sql, so never point it at a database with real shop data.
 
-  python3 tests/plan/run_plan.py            (server on http://127.0.0.1:8080/index.php)
+Windows (XAMPP), from the app folder:
+  py tests\plan\run_plan.py --base http://localhost/furniture-inventory-main/public/index.php ^
+      --mysql C:\xampp2\mysql\bin\mysql.exe --php C:\xampp2\php\php.exe
+  (or simply run tests\plan\run_plan_windows.bat, which passes those values)
+Linux test environment:
+  python3 tests/plan/run_plan.py --base http://127.0.0.1:8080/index.php --mysql "sudo mariadb"
+Run with --help for every option.
 """
-import json, os, re, subprocess, sys, time, statistics, threading, urllib.request, urllib.parse, http.cookiejar, datetime
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "browser"))
-from lib import App, BASE, PW
+import argparse, json, os, re, shlex, subprocess, sys, time, statistics, threading, urllib.request, urllib.parse, http.cookiejar, datetime, platform, zipfile
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "browser"))
+import lib
+from lib import App, PW
 from playwright.sync_api import sync_playwright
 
-APP = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-OUT = "/tmp/plan"; SHOTS = OUT + "/shots"
-os.makedirs(SHOTS, exist_ok=True)
-import lib; lib.SHOTS = SHOTS
+import env
+ARGS = env.configure("Run the Table 3 browser/HTTP test plan against a running copy of the app.",
+                     os.path.join(env.APP, "tests", "plan", "output"))
+APP, WIN, BASE, HOST, OUT, SHOTS = env.APP, env.WIN, env.BASE, env.HOST, env.OUT, env.SHOTS
+client, sql, val, reset = env.client, env.sql, env.val, env.reset
 
-def sql(q):
-    r = subprocess.run(["sudo", "mariadb", "-N", "-B", "furniture_inventory", "-e", q], capture_output=True, text=True, check=True)
-    return [line.split("\t") for line in r.stdout.strip().splitlines()] if r.stdout.strip() else []
-def val(q): return sql(q)[0][0]
-def reset(): subprocess.run(f"sudo mariadb < {APP}/database/schema.sql", shell=True, check=True)
+def pdf_text(path):
+    """Text of a PDF made by lib/SimplePdf.php (uncompressed '(...) Tj' strings), so no pdftotext is needed."""
+    raw = open(path, "rb").read().decode("latin-1")
+    parts = re.findall(r"\(((?:\\.|[^\\)])*)\)\s*Tj", raw)
+    return "\n".join(re.sub(r"\\(.)", r"\1", p) for p in parts)
+
+def src_contains(words, folders):
+    hits = []
+    for folder in folders:
+        for root, _, files in os.walk(os.path.join(APP, folder)):
+            for f in files:
+                try: text = open(os.path.join(root, f), encoding="utf-8", errors="ignore").read()
+                except OSError: continue
+                if any(w in text for w in words): hits.append(os.path.relpath(os.path.join(root, f), APP))
+    return "\n".join(hits)
+
+print(f"Testing {BASE} with {ARGS.browser}; results go to {OUT}")
+reset()  # fail early if the database client or credentials are wrong
 
 results = {}
 def case(cid, fn):
@@ -39,6 +61,7 @@ def must(c, msg):
 reset()
 pw = sync_playwright().start()
 a = App(pw); P = a.page
+BROWSER_VERSION = f"{ARGS.browser} {a.browser.version}"
 
 def flash(): return a.flash()
 def status_of(page, **params):
@@ -388,10 +411,10 @@ case("TC-RPT-02", rpt02)
 def rpt05():
     a.go("report_movements", type="Outgoing")
     with P.expect_download() as d: P.click("text=Save as PDF")
-    path = OUT + "/movements_outgoing.pdf"; d.value.save_as(path)
+    path = os.path.join(OUT, "movements_outgoing.pdf"); d.value.save_as(path)
     raw = open(path, "rb").read()
     must(raw[:4] == b"%PDF", "not a PDF")
-    txt = subprocess.run(["pdftotext", path, "-"], capture_output=True, text=True).stdout
+    txt = pdf_text(path)
     exp = int(val("SELECT COUNT(*) FROM stock_movements WHERE movement_type='Outgoing'"))
     must("Outgoing" in txt and "Rana" in txt, "filter or user missing")
     return f"PDF produced ({len(raw)//1024} KB). It names the report, the filter Type = Outgoing, the user Rana and the time, and lists the {exp} outgoing movements."
@@ -402,7 +425,7 @@ def rpt07():
     P.fill("#code", "FUR-778"); P.fill("#name", "=HYPERLINK(\"http://x\")"); a.select_label("#category", "Office"); P.fill("#price", "1"); P.fill("#minimum", "0"); P.click("text=Save product")
     a.go("reports", q="FUR-778")
     with P.expect_download() as d: P.click("text=Download CSV")
-    path = OUT + "/formula.csv"; d.value.save_as(path)
+    path = os.path.join(OUT, "formula.csv"); d.value.save_as(path)
     line = [l for l in open(path, encoding="utf-8-sig").read().splitlines() if l.startswith("FUR-778")][0]
     must("'=HYPERLINK" in line, line)
     return f"The product name starting with “=” was written to the CSV as {line.split(',')[1] if ',' in line else line}, so a spreadsheet shows it as text instead of running it."
@@ -493,7 +516,7 @@ case("TC-NF-SEC-02", sec02)
 def sec03():
     # NFR15 idle timeout: sign in, move the session's last activity back by changing the clock is not possible here,
     # so check whether the application has any idle-timeout logic at all.
-    src = subprocess.run(["grep", "-rIl", "-e", "last_activity", "-e", "idle", "-e", "gc_maxlifetime", APP + "/app", APP + "/public", APP + "/config"], capture_output=True, text=True).stdout
+    src = src_contains(["last_activity", "idle", "gc_maxlifetime"], ["app", "public", "config"])
     return ("Fail", "Not met. The application has no inactivity timeout: an open session stays signed in until Sign out or the browser closes (checked in the code; no timeout setting exists).") if not src.strip() else ("Pass", src)
 case("TC-NF-SEC-03", sec03)
 
@@ -514,7 +537,7 @@ def int01():
     a.login("rana"); a.go("report_movements", q="FUR-610")
     in_report = P.locator("table tbody tr", has_text="Delivery note 777").count() == 1
     with P.expect_download() as d: P.click("text=Download CSV")
-    path = OUT + "/int.csv"; d.value.save_as(path); in_csv = "Delivery note 777" in open(path, encoding="utf-8-sig").read()
+    path = os.path.join(OUT, "int.csv"); d.value.save_as(path); in_csv = "Delivery note 777" in open(path, encoding="utf-8-sig").read()
     a.go("stock_audit"); in_audit = "Delivery note 777" in P.content() or f"#{mid}" in P.content()
     a.go("lowstock"); still_low = "Rattan side table" in P.locator("body").inner_text()
     must(before_low and in_report and in_csv and not still_low, f"{before_low} {in_report} {in_csv} {in_audit} {still_low}")
@@ -562,7 +585,7 @@ def rel02():
     b = App(pw); hosts = set()
     b.page.on("request", lambda r: hosts.add(urllib.parse.urlparse(r.url).hostname))
     b.login("rana"); b.go("dashboard"); b.go("products"); b.go("report_movements"); b.close()
-    must(hosts == {"127.0.0.1"}, str(hosts))
+    must(hosts == {HOST}, str(hosts))
     return "Every request made by the pages (HTML, CSS, JavaScript) went to the local server only; no internet fonts, scripts or CDNs, so the app works offline."
 case("TC-NF-REL-02", rel02)
 
@@ -572,15 +595,18 @@ a.close(); pw.stop()
 def perf():
     reset()
     # 2,000 products and 50,000 movements generated directly in the database
-    gen = """
+    # Numbers 1..50000 from a digits table (works on any MariaDB/MySQL, no Sequence engine needed)
+    nums = ("(SELECT 1 + a.d + 10*b.d + 100*c.d + 1000*e.d + 10000*f.d AS seq FROM "
+            + " CROSS JOIN ".join(f"(SELECT 0 d UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9) {x}" for x in "abcef")
+            + ")")
+    gen = f"""
     INSERT INTO furniture_products (category_id, product_code, product_name, price, current_quantity, minimum_stock_level, stock_revision, status)
-    SELECT 1 + (seq % 4), CONCAT('PERF-', LPAD(seq,5,'0')), CONCAT('Load test item ', seq), 100, 25, 5 + (seq % 30), 1, 'Active' FROM seq_1_to_2000;
+    SELECT 1 + (seq % 4), CONCAT('PERF-', LPAD(seq,5,'0')), CONCAT('Load test item ', seq), 100, 25, 5 + (seq % 30), 1, 'Active' FROM {nums} n WHERE seq <= 2000;
     INSERT INTO stock_movements (product_id, recorded_by_user_id, movement_type, quantity_change, transaction_date, reason_or_reference, recorded_at)
     SELECT p.product_id, 7, 'Incoming', 1, DATE_SUB(UTC_TIMESTAMP(), INTERVAL s.seq MINUTE), CONCAT('Load ', s.seq), DATE_SUB(UTC_TIMESTAMP(), INTERVAL s.seq MINUTE)
-    FROM seq_1_to_50000 s JOIN furniture_products p ON p.product_code = CONCAT('PERF-', LPAD(1 + (s.seq % 2000),5,'0'));
+    FROM {nums} s JOIN furniture_products p ON p.product_code = CONCAT('PERF-', LPAD(1 + (s.seq % 2000),5,'0')) WHERE s.seq <= 50000;
     """
-    r = subprocess.run(["sudo", "mariadb", "furniture_inventory", "-e", gen], capture_output=True, text=True)
-    if r.returncode: raise RuntimeError(r.stderr)
+    client(["furniture_inventory"], stdin=gen)
     np_ = val("SELECT COUNT(*) FROM furniture_products"); nm = val("SELECT COUNT(*) FROM stock_movements")
     jar = http.cookiejar.CookieJar(); op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
     html = op.open(BASE + "?page=signin").read().decode(); tk = re.search(r'name="csrf" value="([^"]+)"', html).group(1)
@@ -609,9 +635,12 @@ def perf():
     out = {"products": np_, "movements": nm, "pages": {k: round(v[0], 3) for k, v in res.items()}, "sizes": {k: v[1] for k, v in res.items()},
            "csv_s": round(csv[0], 2), "csv_bytes": csv[1], "pdf_s": round(pdf[0], 2),
            "concurrent": {"requests": len(lat), "errors": len(errs), "median": round(statistics.median(lat), 3), "p95": round(lat[int(len(lat) * 0.95) - 1], 3), "max": round(lat[-1], 3)}}
-    json.dump(out, open(OUT + "/perf.json", "w"), indent=1)
+    json.dump(out, open(os.path.join(OUT, "perf.json"), "w"), indent=1)
     return out
-try:
+if ARGS.skip_perf:
+    print("Performance cases skipped (--skip-perf).")
+else:
+  try:
     pr = perf()
     pages = pr["pages"]; slow = {k: v for k, v in pages.items() if v > 1.0}
     st = "Pass" if not slow else "Fail"
@@ -619,14 +648,33 @@ try:
     c = pr["concurrent"]
     results["TC-NF-PERF-02"] = {"status": "Pass" if c["errors"] == 0 and c["p95"] < 2 else "Fail",
                                 "actual": f"20 Clerks signed in at once and loaded the dashboard 5 times each ({c['requests']} requests): {c['errors']} errors, median {c['median']} s, 95th percentile {c['p95']} s, slowest {c['max']} s."}
-except Exception as e:
+  except Exception as e:
     results["TC-NF-PERF-01"] = {"status": "Fail", "actual": f"{type(e).__name__}: {e}"}
-print(json.dumps({k: results[k] for k in ("TC-NF-PERF-01", "TC-NF-PERF-02") if k in results}, indent=1))
+  print(json.dumps({k: results[k] for k in ("TC-NF-PERF-01", "TC-NF-PERF-02") if k in results}, indent=1))
 reset()
 
+def php_cli():
+    try: return subprocess.run([ARGS.php, "-r", "echo PHP_VERSION;"], capture_output=True, text=True).stdout.strip()
+    except OSError: return "not found"
+def php_server():
+    try: return urllib.request.urlopen(BASE + "?page=signin").headers.get("X-Powered-By", "not shown")
+    except Exception as e: return f"unknown ({e})"
+
 meta = {"run_at_utc": datetime.datetime.now(datetime.timezone.utc).strftime("%d %b %Y %H:%M UTC"),
-        "php": subprocess.run(["php", "-r", "echo PHP_VERSION;"], capture_output=True, text=True).stdout,
+        "base_url": BASE, "os": platform.platform(),
+        "php_cli": php_cli(), "php_web_server": php_server(),
         "db": val("SELECT VERSION()"),
-        "browser": subprocess.run(["/usr/bin/google-chrome", "--version"], capture_output=True, text=True).stdout.strip()}
-json.dump({"meta": meta, "results": results}, open(OUT + "/results.json", "w"), indent=1)
+        "browser": BROWSER_VERSION}
+json.dump({"meta": meta, "results": results}, open(os.path.join(OUT, "results.json"), "w"), indent=1)
 print(f"\n{sum(1 for r in results.values() if r['status']=='Pass')} pass, {sum(1 for r in results.values() if r['status']=='Fail')} fail")
+
+# Plain-text summary and one zip with everything, so the evidence can be sent as a single file
+with open(os.path.join(OUT, "summary.txt"), "w", encoding="utf-8") as f:
+    for k, v in meta.items(): f.write(f"{k}: {v}\n")
+    f.write("\n")
+    for cid, r in results.items(): f.write(f"{cid}\t{r['status']}\t{r['actual']}\n")
+zpath = os.path.join(os.path.dirname(OUT), "plan-results-" + datetime.datetime.now().strftime("%Y%m%d-%H%M") + ".zip")
+with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED) as z:
+    for root, _, files in os.walk(OUT):
+        for fn in files: z.write(os.path.join(root, fn), os.path.relpath(os.path.join(root, fn), os.path.dirname(OUT)))
+print(f"Results: {OUT}\nSend this file: {zpath}")
