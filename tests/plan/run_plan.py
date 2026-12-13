@@ -568,14 +568,32 @@ def int01():
 case("TC-NF-INT-01", int01)
 
 # ------------------------------------------------------------------ UI / responsive / accessibility
+NAV_JS = """() => { const side=document.querySelector('.side'); const sv=side && getComputedStyle(side).display!=='none';
+ const nav = sv ? side : document.querySelector('.mbar nav');
+ const menu=document.querySelector('.mbar .menu');
+ if(!sv && getComputedStyle(nav).display==='none' && menu){ menu.click(); }
+ const nr=nav.getBoundingClientRect(); const bad=[];
+ nav.querySelectorAll('a, button').forEach(a=>{const r=a.getBoundingClientRect();
+   const cx=Math.min(r.right-2, window.innerWidth-1), cy=r.top+r.height/2;
+   const hit=document.elementFromPoint(r.left+r.width/2, cy);
+   if(r.width===0||r.left<0||r.right>window.innerWidth+0.5||r.right>nr.right+0.5||!(hit&&(hit===a||a.contains(hit)))) bad.push(a.textContent.trim()+'@'+Math.round(r.left)+'-'+Math.round(r.right)+'/'+Math.round(nr.right));});
+ return bad; }"""
+
 def ui01():
-    bad = []; checked = 0
-    for w, h, mob in ((1440, 900, False), (820, 1180, True), (390, 844, True)):
+    bad = []; checked = 0; nav_bad = []; nav_checked = 0
+    for w, h, mob in ((1440, 900, False), (1100, 900, False), (900, 1100, True), (820, 1180, True), (768, 1024, True), (390, 844, True)):
         b = App(pw, w, h, mob)
+        full = w in (1440, 820, 390)  # page-width check as before; the other widths check only the menu (DEF-04)
         for who, pages in (("samir", ["dashboard", "products", "receive", "count", "writeoff", "my_requests"]),
                            ("rana", ["dashboard", "products", "counts_review", "requests_review", "report_movements"]),
                            ("leila", ["accounts", "settings"])):
             b.login(who)
+            if b.page.locator(".modal").is_visible(): b.page.click(".modal >> text=Close")
+            # DEF-04: every menu link must be fully visible and clickable (on phones after opening Menu)
+            nav_checked += 1
+            for x in b.page.evaluate(NAV_JS): nav_bad.append(f"{w}:{who}:{x}")
+            if w == 820 and who == "rana": b.shot("ui01_menu_820_manager", False)
+            if not full: continue
             for pg in pages:
                 b.go(pg); checked += 1
                 if b.page.locator(".modal").is_visible(): b.page.click(".modal >> text=Close"); b.go(pg)
@@ -584,7 +602,9 @@ def ui01():
         if w == 390: b.shot("ui01_phone_requests", False)
         b.close()
     must(not bad, ", ".join(bad))
-    return f"{checked} page views at 1440, 820 and 390 px: no page was wider than the screen (no sideways scrolling of the page); wide tables switch to stacked cards on the phone."
+    must(not nav_bad, "menu links cut off or hidden: " + ", ".join(nav_bad))
+    return (f"{checked} page views at 1440, 820 and 390 px: no page was wider than the screen (no sideways scrolling of the page); wide tables switch to stacked cards on the phone. "
+            f"Menu check (DEF-04): in {nav_checked} role and width combinations (1440, 1100, 900, 820, 768 and 390 px, the phone menu opened) every menu link and Sign out was fully visible and clickable.")
 case("TC-NF-UI-01", ui01)
 
 def ui02():
