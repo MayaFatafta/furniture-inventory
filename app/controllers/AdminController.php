@@ -10,6 +10,11 @@ final class AdminController
             flash('ok', 'Account deleted.');
             redirect('accounts');
         }
+        if (is_post() && post('do') === 'unlock') {
+            LoginThrottle::unlock((int)post('id'), Auth::id());
+            flash('ok', 'Sign-in lock cleared. The user can sign in again now.');
+            redirect('accounts');
+        }
         if (is_post() && in_array(post('do'), ['activate', 'deactivate'], true)) {
             $u = UserModel::find((int)post('id'));
             UserModel::save((int)$u['user_id'], ['full_name' => $u['full_name'], 'email' => $u['email'], 'role_id' => $u['role_id'],
@@ -45,11 +50,16 @@ final class AdminController
             $name = post('business_name');
             $tz = post('report_time_zone');
             $age = whole_number(post('review_age_days'));
+            $idle = whole_number(post('idle_timeout_minutes'));
             if ($name === '' || mb_strlen($name) > 100) throw new BusinessRuleException('Enter a business display name of up to 100 characters.');
             if (!in_array($tz, DateTimeZone::listIdentifiers(), true)) throw new BusinessRuleException('Choose a valid time zone.');
             if ($age === null || $age < 1 || $age > 60) throw new BusinessRuleException('Review age must be between 1 and 60 days.');
-            foreach (['business_name' => $name, 'report_time_zone' => $tz, 'review_age_days' => (string)$age] as $k => $v) {
-                $old = Settings::get($k);
+            if ($idle === null || $idle < Settings::IDLE_MIN || $idle > Settings::IDLE_MAX) {
+                throw new BusinessRuleException('Idle sign-out must be between ' . Settings::IDLE_MIN . ' and ' . Settings::IDLE_MAX . ' minutes.');
+            }
+            foreach (['business_name' => $name, 'report_time_zone' => $tz, 'review_age_days' => (string)$age,
+                      'idle_timeout_minutes' => (string)$idle] as $k => $v) {
+                $old = $k === 'idle_timeout_minutes' ? (string)Settings::idleTimeoutMinutes() : Settings::get($k);
                 if ($old !== $v) {
                     Settings::set($k, $v, Auth::id());
                     Audit::log(Auth::id(), 'Change setting', 'setting', 0, 'Success', "$k: $old to $v");

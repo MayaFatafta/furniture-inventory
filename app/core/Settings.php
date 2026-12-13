@@ -32,6 +32,17 @@ final class Settings
         return self::get('business_name', 'Furniture Co.');
     }
 
+    public const IDLE_DEFAULT = 30;
+    public const IDLE_MIN = 5;
+    public const IDLE_MAX = 480;
+
+    /** DEF-03: minutes without activity before a session is signed out (Administrator setting). */
+    public static function idleTimeoutMinutes(): int
+    {
+        $v = whole_number(self::get('idle_timeout_minutes', (string)self::IDLE_DEFAULT));
+        return ($v === null || $v < 1 || $v > self::IDLE_MAX) ? self::IDLE_DEFAULT : $v;
+    }
+
     public static function set(string $name, string $value, int $userId): void
     {
         Database::run(

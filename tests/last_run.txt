@@ -1,4 +1,4 @@
-Test run: 11 Dec 2026 23:31 UTC, PHP 8.3.6, 10.11.14-MariaDB, PHP built-in server with 4 workers (after the DEF-01 paging fix)
+Run 13 Dec 2026 10:33 UTC on PHP 8.3.6 (CLI and built-in web server), MariaDB 10.11.14, Linux sandbox
 Service-level rule tests
 PASS  ST-01  Receipt increases the balance by exactly the quantity and advances the revision
 PASS  ST-02  Issue larger than the stock is refused and changes nothing
@@ -30,8 +30,14 @@ PASS  PM-02  A product with history cannot be deleted; an unused one can
 PASS  PM-03  A category used by an archived product cannot be deleted; an unused one can
 PASS  UA-01  Accounts with history cannot be deleted; Administrator cannot deactivate self
 PASS  RP-01  Movement report includes archived products and the export uses the same filtered rows
+PASS  SEC-01  DEF-02: four free wrong passwords, then locks of 1, 2, 4, 8 and at most 15 minutes
+PASS  SEC-02  DEF-02: the fifth wrong password in a row locks the account and writes an administrator alert
+PASS  SEC-03  DEF-02: while locked even the right password is refused and does not lengthen the lock; after expiry it works and resets
+PASS  SEC-04  DEF-02: an Administrator can clear a lock early, and it is audited; locks never last past 15 minutes
+PASS  TO-01  DEF-03: idle check signs out only after more than the limit, and sessions with no activity time
+PASS  TO-02  DEF-03: idle limit defaults to 30 minutes and ignores an invalid stored value
 
-HTTP tests against http://127.0.0.1:8080/index.php
+HTTP tests against http://127.0.0.1:8099/index.php
 PASS  HT-01  Protected pages redirect to sign-in without a session
 PASS  HT-02  Wrong password and inactive accounts are refused
 PASS  HT-03  A Manager posting a receipt directly is denied (403) and no movement is created
@@ -41,5 +47,8 @@ PASS  HT-06  Deactivating an account ends its open session on the next request
 PASS  HT-07  CSV export contains every matching row plus filter, user and time headers
 PASS  HT-08  Two Managers approving the same request at the same moment create one movement
 PASS  HT-09  Simultaneous issues that together exceed stock never make the balance negative
+PASS  HT-10  DEF-02: repeated wrong passwords lock the account over HTTP, the Administrator sees the alert and can clear it
+PASS  HT-11  DEF-03: the Administrator sets the idle limit; values outside 5-480 minutes are refused
+PASS  HT-12  DEF-03: after the idle limit the next request is signed out and the sign-in page says why
 
-39 passed, 0 failed. The database was reloaded from schema.sql.
+48 passed, 0 failed. The database was reloaded from schema.sql.

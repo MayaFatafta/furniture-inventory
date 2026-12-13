@@ -33,6 +33,8 @@ entity "users" as users {
   email : VARCHAR(254) NOT NULL [UK]
   password_hash : VARCHAR(255) NOT NULL 
   account_status : VARCHAR(10) NOT NULL 
+  failed_sign_ins : INT(10) UNSIGNED NOT NULL 
+  sign_in_locked_until : DATETIME 
 }
 entity "application_settings" as application_settings {
   **setting_id** : BIGINT UNSIGNED NOT NULL [PK]

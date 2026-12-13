@@ -39,7 +39,7 @@ function qty(int $pid): array { return Database::one('SELECT current_quantity AS
 function movements(): int { return (int)Database::value('SELECT COUNT(*) FROM stock_movements'); }
 function localNow(): string { return local_now_input(); }
 
-const SAMIR = 7, HUDA = 5, RANA = 3, KARIM = 2, LEILA = 1;
+const SAMIR = 7, TARIQ = 6, HUDA = 5, RANA = 3, KARIM = 2, LEILA = 1;
 const OAK = 1, SOFA = 3, DESK = 6, CHAIR = 9, BOOKCASE = 8, RATTAN = 14;
 
 resetDb();
@@ -216,6 +216,53 @@ check('RP-01', 'Movement report includes archived products and the export uses t
     ok(count($adj) === (int)Database::value("SELECT COUNT(*) FROM stock_movements WHERE movement_type='Adjustment'"));
 });
 
+check('SEC-01', 'DEF-02: four free wrong passwords, then locks of 1, 2, 4, 8 and at most 15 minutes', function () {
+    $got = array_map(fn($n) => LoginThrottle::lockMinutes($n), range(1, 12));
+    ok($got === [0, 0, 0, 0, 1, 2, 4, 8, 15, 15, 15, 15], 'schedule ' . implode(',', $got));
+});
+check('SEC-02', 'DEF-02: the fifth wrong password in a row locks the account and writes an administrator alert', function () {
+    for ($i = 1; $i <= 4; $i++) ok(Auth::attempt('huda@furnitureco.example', 'wrong' . $i) === 'The email or password is not correct.');
+    ok(!LoginThrottle::remainingSeconds(UserModel::find(HUDA)), 'locked too early');
+    ok(str_contains(Auth::attempt('huda@furnitureco.example', 'wrong5'), 'locked for 1 more minute'));
+    $u = UserModel::find(HUDA);
+    ok((int)$u['failed_sign_ins'] === 5 && LoginThrottle::remainingSeconds($u) > 0);
+    $alert = Database::one("SELECT * FROM audit_records WHERE action=? AND entity_id=? ORDER BY audit_id DESC LIMIT 1", [LoginThrottle::ALERT_ACTION, HUDA]);
+    ok($alert && $alert['entity_type'] === 'signin' && str_contains($alert['details'], '5 wrong passwords'));
+    ok(in_array(HUDA, array_map('intval', array_column(LoginThrottle::recentAlerts(), 'user_id'))), 'alert not listed for the Administrator');
+});
+check('SEC-03', 'DEF-02: while locked even the right password is refused and does not lengthen the lock; after expiry it works and resets', function () {
+    $before = UserModel::find(HUDA);
+    ok(str_contains(Auth::attempt('huda@furnitureco.example', 'Clerk123!'), 'locked'));
+    $after = UserModel::find(HUDA);
+    ok($after['failed_sign_ins'] === $before['failed_sign_ins'] && $after['sign_in_locked_until'] === $before['sign_in_locked_until']);
+    Database::run('UPDATE users SET sign_in_locked_until = ? WHERE user_id = ?', [gmdate('Y-m-d H:i:s', time() - 1), HUDA]);
+    ok(str_contains(Auth::attempt('huda@furnitureco.example', 'wrong6'), 'locked for 2 more minutes'), 'second lock should be 2 minutes');
+    Database::run('UPDATE users SET sign_in_locked_until = ? WHERE user_id = ?', [gmdate('Y-m-d H:i:s', time() - 1), HUDA]);
+    ok(Auth::attempt('huda@furnitureco.example', 'Clerk123!') === '');
+    $u = UserModel::find(HUDA);
+    ok((int)$u['failed_sign_ins'] === 0 && $u['sign_in_locked_until'] === null);
+    $_SESSION = [];
+});
+check('SEC-04', 'DEF-02: an Administrator can clear a lock early, and it is audited; locks never last past 15 minutes', function () {
+    for ($i = 0; $i < 9; $i++) LoginThrottle::recordFailure(TARIQ);
+    $left = LoginThrottle::remainingSeconds(UserModel::find(TARIQ));
+    ok($left > 0 && $left <= 15 * 60, "lock $left s");
+    LoginThrottle::unlock(TARIQ, LEILA);
+    ok(LoginThrottle::remainingSeconds(UserModel::find(TARIQ)) === 0);
+    ok((bool)Database::value("SELECT 1 FROM audit_records WHERE action='Clear sign-in lock' AND user_id=? AND entity_id=?", [LEILA, TARIQ]));
+});
+check('TO-01', 'DEF-03: idle check signs out only after more than the limit, and sessions with no activity time', function () {
+    $t = 1_800_000_000;
+    ok(!Auth::idleExpired($t - 30 * 60, $t, 30) && Auth::idleExpired($t - 30 * 60 - 1, $t, 30));
+    ok(!Auth::idleExpired($t - 10, $t, 5) && Auth::idleExpired(null, $t, 30));
+});
+check('TO-02', 'DEF-03: idle limit defaults to 30 minutes and ignores an invalid stored value', function () {
+    ok(Settings::idleTimeoutMinutes() === 30);
+    Settings::set('idle_timeout_minutes', 'abc', LEILA); ok(Settings::idleTimeoutMinutes() === 30);
+    Settings::set('idle_timeout_minutes', '45', LEILA); ok(Settings::idleTimeoutMinutes() === 45);
+    Settings::set('idle_timeout_minutes', '30', LEILA);
+});
+
 // ---------------------------------------------------------------------------
 $base = $argv[1] ?? '';
 if ($base !== '') {
@@ -303,6 +350,50 @@ if ($base !== '') {
         do { curl_multi_exec($mh, $running); curl_multi_select($mh); } while ($running);
         $issued = (int)Database::value("SELECT COUNT(*) FROM stock_movements WHERE product_id=? AND reason_or_reference LIKE 'Race %'", [BOOKCASE]);
         ok(qty(BOOKCASE)['q'] == 0 && $issued === 4, "issued $issued, balance " . qty(BOOKCASE)['q']);
+    });
+    check('HT-10', 'DEF-02: repeated wrong passwords lock the account over HTTP, the Administrator sees the alert and can clear it', function () use ($session) {
+        $s = $session();
+        for ($i = 1; $i <= 4; $i++) ok(str_contains($s->login('tariq@furnitureco.example', "bad$i"), 'not correct'));
+        ok(str_contains($s->login('tariq@furnitureco.example', 'bad5'), 'locked for 1 more minute'));
+        $b = $s->login('tariq@furnitureco.example', 'Clerk123!');
+        ok(str_contains($b, 'locked') && !str_contains($b, 'Clerk workspace'), 'right password must be refused while locked');
+        $a = $session(); $a->login('leila@furnitureco.example', 'Admin123!');
+        [, $d] = $a->req('dashboard'); ok(str_contains($d, 'Security alert') && str_contains($d, 'tariq@furnitureco.example'), 'no alert on Admin dashboard');
+        [, $acc] = $a->req('accounts'); ok(str_contains($acc, 'Locked 1 min'), 'lock not shown on accounts page');
+        $t = $a->csrf('accounts'); [, $acc] = $a->req('accounts', ['csrf' => $t, 'do' => 'unlock', 'id' => 6]);
+        ok(str_contains($acc, 'Sign-in lock cleared'));
+        ok(str_contains($s->login('tariq@furnitureco.example', 'Clerk123!'), 'Clerk workspace'), 'should sign in after the lock is cleared');
+    });
+    check('HT-11', 'DEF-03: the Administrator sets the idle limit; values outside 5-480 minutes are refused', function () use ($session) {
+        $a = $session(); $a->login('leila@furnitureco.example', 'Admin123!');
+        [, $p] = $a->req('settings'); ok(str_contains($p, 'name="idle_timeout_minutes"') && str_contains($p, 'value="30"'));
+        $base = ['business_name' => 'Furniture Co.', 'report_time_zone' => 'Asia/Amman', 'review_age_days' => '2'];
+        foreach (['2', '999', 'x'] as $bad) {
+            $t = $a->csrf('settings'); [, $p] = $a->req('settings', $base + ['csrf' => $t, 'idle_timeout_minutes' => $bad]);
+            ok(str_contains($p, 'between 5 and 480'), "value $bad not refused");
+        }
+        $t = $a->csrf('settings'); $a->req('settings', $base + ['csrf' => $t, 'idle_timeout_minutes' => '15']);
+        ok(Database::value("SELECT setting_value FROM application_settings WHERE setting_name='idle_timeout_minutes'") === '15');
+        ok((bool)Database::value("SELECT 1 FROM audit_records WHERE action='Change setting' AND details='idle_timeout_minutes: 30 to 15'"));
+    });
+    check('HT-12', 'DEF-03: after the idle limit the next request is signed out and the sign-in page says why', function () use ($session) {
+        Database::run("UPDATE application_settings SET setting_value='1' WHERE setting_name='idle_timeout_minutes'"); // 1 minute, test only
+        $s = $session(); $s->login('samir@furnitureco.example', 'Clerk123!');
+        [, $b] = $s->req('dashboard'); ok(str_contains($b, 'Clerk workspace'));
+        // Make the session look 2 minutes idle by rewinding last_seen in the session file;
+        // if the file cannot be reached (server uses another session folder), really wait.
+        preg_match('/PHPSESSID\s+(\S+)/', (string)file_get_contents($s->jar), $m);
+        $file = rtrim((string)(session_save_path() ?: sys_get_temp_dir()), '/\\') . DIRECTORY_SEPARATOR . 'sess_' . ($m[1] ?? 'none');
+        if (is_file($file) && is_writable($file)) {
+            file_put_contents($file, preg_replace('/last_seen\|i:(\d+);/', 'last_seen|i:' . (time() - 120) . ';', (string)file_get_contents($file)));
+        } else {
+            echo "      (session file not reachable at $file, waiting 65 seconds)\n"; sleep(65);
+        }
+        [, $b] = $s->req('receive');
+        ok(str_contains($b, 'Sign in') && str_contains($b, 'no activity for 1 minute.') && !str_contains($b, 'Please sign in to continue'), 'not signed out with the idle message');
+        [, $b] = $s->req('dashboard'); ok(!str_contains($b, 'Clerk workspace'), 'old session still works');
+        ok((bool)Database::value("SELECT 1 FROM audit_records WHERE user_id=7 AND action='Sign out' AND details LIKE 'Signed out automatically%'"));
+        Database::run("UPDATE application_settings SET setting_value='30' WHERE setting_name='idle_timeout_minutes'");
     });
 }
 

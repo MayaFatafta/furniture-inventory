@@ -22,6 +22,8 @@ CREATE TABLE users (
   email          VARCHAR(254) NOT NULL,
   password_hash  VARCHAR(255) NOT NULL,
   account_status VARCHAR(10) NOT NULL DEFAULT 'Active',
+  failed_sign_ins INT UNSIGNED NOT NULL DEFAULT 0,  -- DEF-02: wrong passwords in a row
+  sign_in_locked_until DATETIME NULL,              -- DEF-02: temporary lock end (UTC)
   PRIMARY KEY (user_id),
   UNIQUE KEY uk_users_email (email),
   KEY ix_users_role (role_id),
@@ -201,7 +203,8 @@ INSERT INTO users (user_id, role_id, full_name, email, password_hash, account_st
 INSERT INTO application_settings (setting_name, setting_value, updated_by_user_id, updated_at) VALUES
  ('business_name','Furniture Co.',1,'2026-11-01 08:00:00'),
  ('report_time_zone','Asia/Amman',1,'2026-11-01 08:00:00'),
- ('review_age_days','2',1,'2026-11-01 08:00:00');
+ ('review_age_days','2',1,'2026-11-01 08:00:00'),
+ ('idle_timeout_minutes','30',1,'2026-11-01 08:00:00');
 
 INSERT INTO categories (category_id, category_name) VALUES (1,'Dining'),(2,'Living'),(3,'Office'),(4,'Bedroom'),(5,'Outdoor');
 

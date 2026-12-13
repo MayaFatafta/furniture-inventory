@@ -11,6 +11,7 @@ final class DashboardController
                 'title' => 'Dashboard',
                 'users' => Database::one("SELECT SUM(account_status='Active') AS active, SUM(account_status='Inactive') AS inactive, COUNT(*) AS total FROM users"),
                 'recent' => Audit::list(Audit::ADMIN, []),
+                'alerts' => LoginThrottle::recentAlerts(),
             ]);
             return;
         }
