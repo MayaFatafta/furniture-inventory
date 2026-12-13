@@ -37,7 +37,7 @@ td{padding:10px;border-bottom:1px solid #edf0f3}
 @media (max-width:1199px){
  .side{display:none}.mbar{display:block;background:#1b2b3f;color:#fff;padding:12px 20px}
  .mbar .top{display:flex;justify-content:space-between;align-items:center}.mbar b{font-size:20px}.mbar .menu{border:1px solid #6d8099;border-radius:6px;padding:6px 10px;font-size:14px;display:none}
- .mbar nav{margin-top:10px;white-space:nowrap;overflow:hidden;-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent)}.mbar nav a{display:inline-block;color:#dfe7ef;padding:7px 11px;border-radius:16px;font-size:13.5px;margin-right:4px;background:#2a3d54;text-decoration:none}.mbar nav a.on{background:#13806f;color:#fff;font-weight:bold}
+ .mbar nav{margin-top:10px;display:flex;flex-wrap:wrap;gap:6px 4px;align-items:center} /* DEF-04: links wrap onto a second row instead of being cut off */.mbar nav a{display:inline-block;color:#dfe7ef;padding:7px 11px;border-radius:16px;font-size:13.5px;background:#2a3d54;text-decoration:none}.mbar nav a.on{background:#13806f;color:#fff;font-weight:bold}
  .head,.main{margin-left:0}.head{padding:0 22px;height:64px}.main{padding:20px 22px}
  .g4{grid-template-columns:1fr 1fr}.g3{grid-template-columns:1fr 1fr}
  .modal{top:120px;width:80%}
@@ -62,6 +62,7 @@ td{padding:10px;border-bottom:1px solid #edf0f3}
 a{color:#13806f}
 .side form.so{position:absolute;bottom:22px;left:14px;right:14px}
 .side form.so button,.mbar form button{background:none;border:0;color:#dfe7ef;font:inherit;font-size:15.5px;cursor:pointer;padding:10px 12px}
+.mbar nav form button{font-size:13.5px;padding:7px 11px}
 .side a:hover{background:#2a3d54}
 .head .who{text-align:right}.head .who b{display:block;font-size:14px}
 .f input,.f select,.f textarea{width:100%;border:1px solid #c9d2dc;border-radius:6px;padding:9px 11px;background:#fff;font:inherit;font-size:14px;color:#2b3a4a;min-height:38px}
