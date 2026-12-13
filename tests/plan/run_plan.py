@@ -121,24 +121,31 @@ def auth06():
 case("TC-AUTH-06", auth06)
 
 def auth07():
-    # 100 wrong passwords against Karim's account through plain HTTP, then the correct one
+    # DEF-02: 100 wrong passwords against Karim's account through plain HTTP, then the correct one.
+    # Expected: the first 4 are refused normally, the 5th locks the account, the rest (and the correct
+    # password) are refused while locked, and the Administrator sees a lock alert.
     jar = http.cookiejar.CookieJar(); op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
     def get_token():
         html = op.open(BASE + "?page=signin").read().decode()
         return re.search(r'name="csrf" value="([^"]+)"', html).group(1)
-    refused = 0; t0 = time.time()
+    wrong = 0; locked = 0; t0 = time.time()
     for i in range(100):
         tk = get_token()
         html = op.open(BASE + "?page=signin", urllib.parse.urlencode({"csrf": tk, "email": "karim@furnitureco.example", "password": f"wrong{i}"}).encode()).read().decode()
-        if "not correct" in html: refused += 1
+        if "locked" in html: locked += 1
+        elif "not correct" in html: wrong += 1
     took = time.time() - t0
     tk = get_token()
     resp = op.open(BASE + "?page=signin", urllib.parse.urlencode({"csrf": tk, "email": "karim@furnitureco.example", "password": "Manager123!"}).encode())
     html = resp.read().decode()
-    ok_after = "not correct" not in html and "Sign in" not in html[:3000] or "dashboard" in resp.geturl()
-    audited = int(val("SELECT COUNT(*) FROM audit_records WHERE user_id=2 AND outcome='Denied'"))
-    msg = f"All 100 wrong passwords were refused ({took:.1f} s in total) and each was recorded as a Denied sign-in in the audit ({audited} rows). The correct password then {'signed in at once' if ok_after else 'was refused'}: there is no lockout or delay."
-    return ("Fail", msg) if ok_after else ("Pass", msg)
+    right_refused = "locked" in html
+    alerts = int(val("SELECT COUNT(*) FROM audit_records WHERE user_id=2 AND action='Sign-in lock alert'"))
+    a.login("leila"); dash = P.content(); a.shot("auth07_admin_lock_alert", False)
+    seen = "Security alert" in dash and "karim@furnitureco.example" in dash
+    msg = (f"Of 100 wrong passwords ({took:.1f} s), {wrong} were refused as wrong and {locked} were refused because the account was locked "
+           f"(lock after the 5th, 1 minute). The correct password was then {'refused while locked' if right_refused else 'accepted'}. "
+           f"{alerts} lock alert(s) were written to the admin audit and the alert {'was' if seen else 'was NOT'} shown on the Administrator dashboard.")
+    return ("Pass", msg) if (wrong == 4 and locked == 96 and right_refused and alerts >= 1 and seen) else ("Fail", msg)
 case("TC-AUTH-07", auth07)
 
 # ------------------------------------------------------------------ accounts and settings
@@ -514,10 +521,26 @@ def sec02():
 case("TC-NF-SEC-02", sec02)
 
 def sec03():
-    # NFR15 idle timeout: sign in, move the session's last activity back by changing the clock is not possible here,
-    # so check whether the application has any idle-timeout logic at all.
-    src = src_contains(["last_activity", "idle", "gc_maxlifetime"], ["app", "public", "config"])
-    return ("Fail", "Not met. The application has no inactivity timeout: an open session stays signed in until Sign out or the browser closes (checked in the code; no timeout setting exists).") if not src.strip() else ("Pass", src)
+    # DEF-03 / NFR15 idle timeout. The limit is set to 1 minute directly in the database for this test only
+    # (the Admin form allows 5-480), the browser waits 65 seconds without activity, then opens a page.
+    shown = None
+    try:
+        a.login("leila"); a.go("settings")
+        shown = P.locator("#idle_timeout_minutes").input_value()
+        sql("UPDATE application_settings SET setting_value='1' WHERE setting_name='idle_timeout_minutes'")
+        a.login("samir"); a.go("dashboard")
+        must("Clerk workspace" in P.content(), "not signed in")
+        time.sleep(65)
+        a.go("receive")
+        out = flash()
+        a.shot("sec03_idle_signout", False)
+        must("signin" in P.url or "Sign in" in P.content(), "still signed in after the idle limit")
+        must("no activity" in out, f"no idle message: {out}")
+        audited = val("SELECT COUNT(*) FROM audit_records WHERE user_id=7 AND details LIKE 'Signed out automatically%'")
+    finally:
+        sql("UPDATE application_settings SET setting_value='30' WHERE setting_name='idle_timeout_minutes'")
+    return (f"Admin settings show the idle sign-out field (default {shown} minutes). With the limit at 1 minute, after 65 s without "
+            f"activity the next page opened the sign-in page with the message \"{out}\"; {audited} automatic sign-out recorded in the admin audit.")
 case("TC-NF-SEC-03", sec03)
 
 def db01():

@@ -2,7 +2,7 @@ Pass  TC-AUTH-01  Signed in and taken to the Stock Clerk dashboard; the menu sho
 Pass  TC-AUTH-04  After Sign out the browser returned to the sign-in page; requesting the Products page again returned HTTP 302 redirect to sign-in.
 Pass  TC-AUTH-05  Back button after sign-out led to the sign-in page; submitting it redirected to sign-in and no movement was saved.
 Pass  TC-AUTH-06  Administrator set a new password; the old password was refused and the new one signed Huda in. No email was needed.
-Fail  TC-AUTH-07  All 100 wrong passwords were refused (6.2 s in total) and each was recorded as a Denied sign-in in the audit (100 rows). The correct password then signed in at once: there is no lockout or delay.
+Pass  TC-AUTH-07  Of 100 wrong passwords (0.5 s), 4 were refused as wrong and 96 were refused because the account was locked (lock after the 5th, 1 minute). The correct password was then refused while locked. 1 lock alert(s) were written to the admin audit and the alert was shown on the Administrator dashboard.
 Pass  TC-ACC-01  Account saved with role Stock Clerk; the new user signed in and saw the Clerk menu.
 Pass  TC-ACC-02  Refused with the message “That email is already used by another account.”; still one account with that email.
 Pass  TC-ACC-04  Tariq's open session showed the Store Manager menu on the next page load, and Receive stock returned 403. The role was then set back.
@@ -40,21 +40,10 @@ Pass  TC-AUD-01  Stock audit listed 55 entries with user, date and outcome and o
 Pass  TC-AUD-02  Administrator audit shows sign-ins (including the 100 denied attempts), account and settings changes; the stock audit returned 403 for the Administrator.
 Pass  TC-NF-SEC-01  SQL-injection strings in the sign-in form were refused as wrong credentials; in product search “' OR 1=1 -- ” was treated as text and returned no products. No database error was shown.
 Pass  TC-NF-SEC-02  A product named <script>alert('x')</script> was displayed as plain text for the Manager and the Clerk; no script ran.
-Fail  TC-NF-SEC-03  Not met. The application has no inactivity timeout: an open session stays signed in until Sign out or the browser closes (checked in the code; no timeout setting exists).
+Pass  TC-NF-SEC-03  Admin settings show the idle sign-out field (default 30 minutes). With the limit at 1 minute, after 65 s without activity the next page opened the sign-in page with the message "You were signed out because there was no activity for 1 minute. Please sign in again."; 1 automatic sign-out recorded in the admin audit.
 Pass  TC-NF-DB-01  All 8 passwords are stored as 60-character bcrypt hashes ($2y$); users with the same password have different hashes (salted). No password is readable in the database.
 Pass  TC-NF-INT-01  One receipt of 5 Rattan side tables (was 0, minimum 2) appeared in the movement report, its CSV export and the stock audit, and the product left the low-stock list: the form, stock service, database, reports, export and alerts worked together.
 Pass  TC-NF-UI-01  39 page views at 1440, 820 and 390 px: no page was wider than the screen (no sideways scrolling of the page); wide tables switch to stacked cards on the phone.
 Pass  TC-NF-UI-02  Signed in with the keyboard only (Tab, typing, Enter). Every visible field on Receive, Submit count, Write-off and Products has a linked label.
 Pass  TC-NF-REL-02  Every request made by the pages (HTML, CSS, JavaScript) went to the local server only; no internet fonts, scripts or CDNs, so the app works offline.
-{
- "TC-NF-PERF-01": {
-  "status": "Pass",
-  "actual": "With 2014 products and 50022 movements, median page times: dashboard 0.013 s, products 0.021 s, search 0.005 s, movement report 0.145 s, low-stock report 0.009 s. CSV export of all 50022 movements 1.2 s; PDF 0.05 s."
- },
- "TC-NF-PERF-02": {
-  "status": "Pass",
-  "actual": "20 Clerks signed in at once and loaded the dashboard 5 times each (100 requests): 0 errors, median 0.097 s, 95th percentile 0.133 s, slowest 0.221 s."
- }
-}
-
-48 pass, 2 fail
+50 pass, 0 fail
