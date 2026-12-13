@@ -1,4 +1,4 @@
-Run 13 Dec 2026 10:33 UTC on PHP 8.3.6 (CLI and built-in web server), MariaDB 10.11.14, Linux sandbox
+Run 13 Dec 2026 12:13 UTC on PHP 8.3.6 (CLI and built-in web server), MariaDB 10.11.14, Linux sandbox
 Service-level rule tests
 PASS  ST-01  Receipt increases the balance by exactly the quantity and advances the revision
 PASS  ST-02  Issue larger than the stock is refused and changes nothing
@@ -34,6 +34,7 @@ PASS  SEC-01  DEF-02: four free wrong passwords, then locks of 1, 2, 4, 8 and at
 PASS  SEC-02  DEF-02: the fifth wrong password in a row locks the account and writes an administrator alert
 PASS  SEC-03  DEF-02: while locked even the right password is refused and does not lengthen the lock; after expiry it works and resets
 PASS  SEC-04  DEF-02: an Administrator can clear a lock early, and it is audited; locks never last past 15 minutes
+PASS  SC-01  An older database without the sign-in lock columns is upgraded automatically at sign-in, keeping its data
 PASS  TO-01  DEF-03: idle check signs out only after more than the limit, and sessions with no activity time
 PASS  TO-02  DEF-03: idle limit defaults to 30 minutes and ignores an invalid stored value
 
@@ -51,4 +52,4 @@ PASS  HT-10  DEF-02: repeated wrong passwords lock the account over HTTP, the Ad
 PASS  HT-11  DEF-03: the Administrator sets the idle limit; values outside 5-480 minutes are refused
 PASS  HT-12  DEF-03: after the idle limit the next request is signed out and the sign-in page says why
 
-48 passed, 0 failed. The database was reloaded from schema.sql.
+49 passed, 0 failed. The database was reloaded from schema.sql.

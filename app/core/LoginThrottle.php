@@ -39,6 +39,7 @@ final class LoginThrottle
     public static function recordFailure(int $userId, ?int $now = null): int
     {
         $now ??= time();
+        Schema::ensure();
         Database::run('UPDATE users SET failed_sign_ins = failed_sign_ins + 1 WHERE user_id = ?', [$userId]);
         $failures = (int)Database::value('SELECT failed_sign_ins FROM users WHERE user_id = ?', [$userId]);
         $minutes = self::lockMinutes($failures);
@@ -53,6 +54,7 @@ final class LoginThrottle
 
     public static function reset(int $userId): void
     {
+        Schema::ensure();
         Database::run('UPDATE users SET failed_sign_ins = 0, sign_in_locked_until = NULL WHERE user_id = ?', [$userId]);
     }
 

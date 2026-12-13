@@ -10,7 +10,11 @@ final class AuthController
         $email = '';
         if (is_post()) {
             $email = post('email');
-            $error = Auth::attempt($email, (string)($_POST['password'] ?? ''));
+            try {
+                $error = Auth::attempt($email, (string)($_POST['password'] ?? ''));
+            } catch (BusinessRuleException $ex) {
+                $error = $ex->getMessage();
+            }
             if ($error === '') redirect('dashboard');
         }
         View::render('shared/signin', ['title' => 'Sign in', 'error' => $error, 'email' => $email], 'layout/bare');

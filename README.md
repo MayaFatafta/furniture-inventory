@@ -35,6 +35,7 @@ C:\xampp2\mysql\bin\mysql.exe -u root furniture_inventory < database\migrations\
 
 It adds two columns to `users` (`failed_sign_ins`, `sign_in_locked_until`) and the setting `idle_timeout_minutes` (30).
 It is safe to run more than once. A new install from `schema.sql` already has both.
+If you forget, the application adds the two `users` columns itself at the first sign-in attempt (the XAMPP `root` account is allowed to); if the database account may not change tables, the sign-in page asks you to run the script.
 
 ### Example accounts (change these passwords after the first sign-in)
 
@@ -54,7 +55,7 @@ PHP 8.2 receives security fixes only until 31 December 2026 (<https://www.php.ne
 | PHP 8.3.6 + MariaDB 10.11 (development sandbox) | 30 rule tests and 9 HTTP tests pass (re-run 12 Dec 2026 after the 8.4 changes) |
 | PHP 8.2.12 + MariaDB 10.4.32 (XAMPP, Windows) | 30 rule tests pass; served by Apache (12 Dec 2026) |
 | PHP 8.4.28 + MariaDB 10.11.19 (XAMPP, Windows) | 39/39 tests and the browser test plan passed on 12 Dec 2026, before the DEF-02/DEF-03 changes. |
-| PHP 8.3.6 + MariaDB 10.11.14 (sandbox), 13 Dec 2026 | After DEF-02/DEF-03: 48/48 tests and 50/50 browser test-plan cases pass. **Not yet re-run on PHP 8.4.** |
+| PHP 8.3.6 + MariaDB 10.11.14 (sandbox), 13 Dec 2026 | After DEF-02/DEF-03: 49/49 tests and 50/50 browser test-plan cases pass. **Not yet re-run on PHP 8.4.** |
 
 Changes made for PHP 8.4: CSV export passes the `$escape` argument to `fputcsv()` explicitly (empty, so quoting follows RFC 4180), and the test helper's nullable parameter is declared as `?array`.
 
@@ -96,9 +97,9 @@ C:\xampp\php\php.exe tests\run_tests.php
 C:\xampp\php\php.exe tests\run_tests.php http://localhost/furniture-inventory/public/index.php
 ```
 
-The first form checks the business rules directly (36 tests, including the sign-in lock and idle-limit rules).
+The first form checks the business rules directly (37 tests, including the sign-in lock, idle-limit and automatic database upgrade rules).
 The second also checks roles, sessions, CSRF, exports, two concurrency cases, the sign-in lock with the
-Administrator alert, the idle setting and an idle sign-out over HTTP (12 more tests, 48 in total).
+Administrator alert, the idle setting and an idle sign-out over HTTP (12 more tests, 49 in total).
 The idle sign-out test rewinds the session's last-activity time in PHP's session folder; if it cannot reach
 that folder it waits 65 seconds instead. The HTTP tests need the PHP `curl` extension,
 which XAMPP enables by default.

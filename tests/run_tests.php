@@ -251,6 +251,16 @@ check('SEC-04', 'DEF-02: an Administrator can clear a lock early, and it is audi
     ok(LoginThrottle::remainingSeconds(UserModel::find(TARIQ)) === 0);
     ok((bool)Database::value("SELECT 1 FROM audit_records WHERE action='Clear sign-in lock' AND user_id=? AND entity_id=?", [LEILA, TARIQ]));
 });
+check('SC-01', 'An older database without the sign-in lock columns is upgraded automatically at sign-in, keeping its data', function () {
+    $users = (int)Database::value('SELECT COUNT(*) FROM users');
+    Database::pdo()->exec('ALTER TABLE users DROP COLUMN sign_in_locked_until, DROP COLUMN failed_sign_ins');
+    $r = new ReflectionProperty(Schema::class, 'checked'); $r->setValue(null, false);
+    ok(Auth::attempt('rana@furnitureco.example', 'wrong') === 'The email or password is not correct.');
+    ok((bool)Database::value("SHOW COLUMNS FROM users LIKE 'sign_in_locked_until'"), 'columns not added');
+    ok((int)Database::value('SELECT failed_sign_ins FROM users WHERE user_id = ?', [RANA]) === 1);
+    ok((int)Database::value('SELECT COUNT(*) FROM users') === $users);
+    LoginThrottle::reset(RANA); $_SESSION = [];
+});
 check('TO-01', 'DEF-03: idle check signs out only after more than the limit, and sessions with no activity time', function () {
     $t = 1_800_000_000;
     ok(!Auth::idleExpired($t - 30 * 60, $t, 30) && Auth::idleExpired($t - 30 * 60 - 1, $t, 30));
