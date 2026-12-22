@@ -1,0 +1,28 @@
+{
+ "products": "2014",
+ "movements": "50022",
+ "pages": {
+  "dashboard": 0.01,
+  "products": 0.015,
+  "search": 0.003,
+  "movements": 0.113,
+  "lowreport": 0.007
+ },
+ "sizes": {
+  "dashboard": 130528,
+  "products": 1512218,
+  "search": 4283,
+  "movements": 128487,
+  "lowreport": 23883
+ },
+ "csv_s": 0.98,
+ "csv_bytes": 4402215,
+ "pdf_s": 0.03,
+ "concurrent": {
+  "requests": 100,
+  "errors": 0,
+  "median": 0.286,
+  "p95": 0.305,
+  "max": 0.836
+ }
+}
