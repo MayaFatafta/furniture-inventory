@@ -1,8 +1,6 @@
 # Furniture Inventory and Stock Management System
 
-A PHP / MariaDB web application built from the Software Design Document (SDD v1.4). It runs on PHP 8.2 or later; the production target is **PHP 8.4** (see *PHP versions* below).
-It runs locally in XAMPP with no extra libraries: the PDF export uses a small built-in writer (`lib/SimplePdf.php`).
-
+A PHP / MariaDB web application built from the Software Design Document.
 ## What it does
 
 | Role | Can do |
