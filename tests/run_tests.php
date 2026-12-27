@@ -317,6 +317,34 @@ check('TO-02', 'DEF-03: idle limit defaults to 30 minutes and ignores an invalid
     Settings::set('idle_timeout_minutes', '30', LEILA);
 });
 
+check('OV-01', 'F02/F08: the overdue list shows only pending items older than the setting, oldest first', function () {
+    Database::run("UPDATE adjustment_requests SET submitted_at = UTC_TIMESTAMP() WHERE status = 'Pending'");
+    Database::run("UPDATE physical_counts SET submitted_at = UTC_TIMESTAMP() WHERE status = 'Pending'");
+    ok(ReviewQueue::overdue() === [], 'new items must not be overdue');
+    $w = RequestService::submitWriteOff(SAMIR, OAK, '1', 'Damaged Goods', 'Overdue test');
+    StockService::record(OAK, SAMIR, 'Incoming', '3', localNow(), 'Overdue test');
+    $m = (int)Database::value('SELECT MAX(movement_id) FROM stock_movements');
+    $r = RequestService::submitCorrection(SAMIR, $m, '2', 'Data Entry Error', 'Overdue test');
+    $c = CountService::submit(OAK, SAMIR, '1', 'Overdue test');
+    $age = fn(string $table, string $key, int $id, int $hours) => Database::run("UPDATE $table SET submitted_at = ? WHERE $key = ?", [gmdate('Y-m-d H:i:s', time() - $hours * 3600), $id]);
+    $age('adjustment_requests', 'request_id', $w, 47); // just under 2 days
+    $age('adjustment_requests', 'request_id', $r, 49); // just over 2 days
+    $age('physical_counts', 'count_id', $c, 100);
+    $list = fn() => array_map(fn($x) => $x['kind'] . $x['id'], ReviewQueue::overdue());
+    ok($list() === ["Count$c", "Correction$r"], 'limit 2 days: ' . implode(', ', $list()));
+    Settings::set('review_age_days', '4', LEILA); ok($list() === ["Count$c"], 'limit 4 days: ' . implode(', ', $list()));
+    Settings::set('review_age_days', '1', LEILA); ok($list() === ["Count$c", "Correction$r", "Write-off$w"], 'limit 1 day: ' . implode(', ', $list()));
+    Settings::set('review_age_days', '2', LEILA);
+});
+check('OV-02', 'F02/F08: reading the list changes no status or stock; a decided item leaves the list', function () {
+    $b = qty(OAK); $m = movements(); $before = ReviewQueue::overdue();
+    ok(count($before) === 2 && ReviewQueue::overdue() === $before && qty(OAK) == $b && movements() === $m);
+    $id = (int)$before[0]['id'];
+    ok(Database::value('SELECT status FROM physical_counts WHERE count_id = ?', [$id]) === 'Pending');
+    CountService::decide($id, RANA, 'reject', 'Checked again');
+    ok(count(ReviewQueue::overdue()) === 1 && ReviewQueue::overdue()[0]['kind'] === 'Correction');
+});
+
 // ---------------------------------------------------------------------------
 $base = $argv[1] ?? '';
 if ($base !== '') {
@@ -478,7 +506,18 @@ if ($base !== '') {
         ok(str_contains($csv, 'Filters: search ""Oak""') && str_contains($csv, "Rows: $m") && $m > 0, 'current-stock CSV ignored the unapplied search');
         [, $pdf] = $submit('report_low', ['category' => '1'], 'Save as PDF');
         $cat = (string)Database::value('SELECT category_name FROM categories WHERE category_id = 1');
-        ok(str_starts_with($pdf, '%PDF-') && str_contains($pdf, "category $cat"), 'PDF ignored the unapplied category filter');
+         ok(str_starts_with($pdf, '%PDF-') && str_contains($pdf, "category $cat"), 'PDF ignored the unapplied category filter');
+    });
+    check('HT-14', 'F02/F08: the Manager opens the overdue list from the dashboard; Clerk and Administrator are denied (403)', function () use ($session) {
+        Database::run("UPDATE adjustment_requests SET submitted_at = ? WHERE request_id = 1", [gmdate('Y-m-d H:i:s', time() - 5 * 86400)]);
+        $s = $session(); $s->login('rana@furnitureco.example', 'Manager123!');
+        [, $d] = $s->req('dashboard'); ok(str_contains($d, 'See the overdue list') && str_contains($d, 'page=overdue'), 'no link on the dashboard');
+        [$code, $p] = $s->req('overdue');
+        ok($code === 200 && str_contains($p, 'Write-off #1') && str_contains($p, 'Leather armchair') && str_contains($p, '5 d'), 'item not listed');
+        foreach ([['samir@furnitureco.example', 'Clerk123!', 7], ['leila@furnitureco.example', 'Admin123!', 1]] as [$email, $pw, $uid]) {
+            $x = $session(); $x->login($email, $pw); [$code] = $x->req('overdue'); ok($code === 403, "$email got $code");
+            ok((bool)Database::value("SELECT 1 FROM audit_records WHERE user_id = ? AND outcome = 'Denied' AND action = 'Open overdue'", [$uid]), 'denial not audited');
+        }
     });
 }
 
