@@ -19,7 +19,7 @@ final class View
             Auth::MANAGER => [
                 'dashboard' => 'Dashboard', 'products' => 'Products', 'categories' => 'Manage categories',
                 'lowstock' => 'Low-stock alerts', 'counts_review' => 'Review counts',
-                'requests_review' => 'Review adjustments', 'reports' => 'Reports', 'stock_audit' => 'Stock audit',
+                'requests_review' => 'Review adjustments', 'overdue' => 'Overdue requests', 'reports' => 'Reports','stock_audit' => 'Stock audit',
             ],
             Auth::CLERK => [
                 'dashboard' => 'Dashboard', 'products' => 'Products', 'receive' => 'Movements',
@@ -38,6 +38,7 @@ final class View
             'issue' => 'receive', 'my_movements' => 'receive', 'correction' => 'my_requests', 'writeoff' => 'my_requests',
             'product_edit' => 'products', 'product' => 'products', 'settings' => 'accounts', 'admin_audit' => 'accounts',
             'user_edit' => 'accounts', 'report_low' => 'reports', 'report_movements' => 'reports',
-        ][$page] ?? $page;
+         
+                    ][$page] ?? $page;
     }
 }
