@@ -1,0 +1,6 @@
+# Database copies hold staff names, emails and password hashes, so Apache never serves them (NFR31, risk DR8).
+# The first rule covers the backups folder, the second any .sql file wherever it is saved.
+RedirectMatch 403 "(?i)/backups(/|$)"
+<FilesMatch "(?i)\.sql$">
+    Require all denied
+</FilesMatch>
