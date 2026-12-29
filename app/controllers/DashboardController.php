@@ -24,6 +24,12 @@ final class DashboardController
         ]);
     }
 
+       /** Overdue requests list for the Store Manager (FR29, peer review F02 and F08). */
+    public static function overdue(): void
+    {
+        View::render('manager/overdue', ['title' => 'Overdue requests', 'rows' => ReviewQueue::overdue(), 'ageLimit' => ReviewQueue::ageLimit()]);
+    }
+
     /**
      * FR23: the popup shows while any product is below minimum, unless it was closed in this session
      * and no further product has fallen below minimum since. Closing records nothing in the database.
