@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+// Search and edit the catalogue here. Quantity changes belong in StockService.
+
 final class ProductModel
 {
     /** FR15: search by name or code and filter by category and stock status; criteria combine. */
@@ -8,7 +10,9 @@ final class ProductModel
     {
         $sql = 'SELECT p.*, c.category_name FROM furniture_products p JOIN categories c ON c.category_id = p.category_id WHERE 1=1';
         $params = [];
-        if (!$includeArchived) $sql .= " AND p.status = 'Active'";
+        if (!$includeArchived) {
+            $sql .= " AND p.status = 'Active'";
+        }
         if (($f['q'] ?? '') !== '') {
             $sql .= ' AND (p.product_name LIKE ? OR p.product_code LIKE ?)';
             $like = '%' . addcslashes($f['q'], '%_\\') . '%';
@@ -61,25 +65,37 @@ final class ProductModel
     {
         $code = strtoupper(trim($in['code'] ?? ''));
         $name = trim($in['name'] ?? '');
-        $cat = (int)($in['category'] ?? 0);
+        $categoryId = (int)($in['category'] ?? 0);
         $price = trim($in['price'] ?? '');
-        $min = whole_number(trim($in['minimum'] ?? ''));
-        if ($code === '' || $name === '') throw new BusinessRuleException('Product code and name are required.');
-        if (mb_strlen($code) > 50 || mb_strlen($name) > 150) throw new BusinessRuleException('Code or name is too long.');
-        if (!preg_match('/^\d{1,10}(\.\d{1,2})?$/', $price)) throw new BusinessRuleException('Price must be a non-negative amount with up to two decimals.');
-        if ($min === null || $min < 0) throw new BusinessRuleException('Minimum stock level must be a whole number of 0 or more.');
-        if (!Database::value('SELECT 1 FROM categories WHERE category_id = ?', [$cat])) throw new BusinessRuleException('Choose a valid category.');
-        $dup = Database::value('SELECT product_id FROM furniture_products WHERE product_code = ? AND product_id <> ?', [$code, $id ?? 0]);
-        if ($dup) throw new BusinessRuleException("Product code $code is already used by another product.");
-        return [$code, $name, $cat, $price, $min];
+        $minimumStock = whole_number(trim($in['minimum'] ?? ''));
+        if ($code === '' || $name === '') {
+            throw new BusinessRuleException('Product code and name are required.');
+        }
+        if (mb_strlen($code) > 50 || mb_strlen($name) > 150) {
+            throw new BusinessRuleException('Code or name is too long.');
+        }
+        if (!preg_match('/^\d{1,10}(\.\d{1,2})?$/', $price)) {
+            throw new BusinessRuleException('Price must be a non-negative amount with up to two decimals.');
+        }
+        if ($minimumStock === null || $minimumStock < 0) {
+            throw new BusinessRuleException('Minimum stock level must be a whole number of 0 or more.');
+        }
+        if (!Database::value('SELECT 1 FROM categories WHERE category_id = ?', [$categoryId])) {
+            throw new BusinessRuleException('Choose a valid category.');
+        }
+        $duplicate = Database::value('SELECT product_id FROM furniture_products WHERE product_code = ? AND product_id <> ?', [$code, $id ?? 0]);
+        if ($duplicate) {
+            throw new BusinessRuleException("Product code $code is already used by another product.");
+        }
+        return [$code, $name, $categoryId, $price, $minimumStock];
     }
 
     public static function create(array $in, int $userId): int
     {
-        [$code, $name, $cat, $price, $min] = self::validate($in);
+        [$code, $name, $categoryId, $price, $minimumStock] = self::validate($in);
         // New products always start at zero stock and revision 0 (FR7 rule).
         Database::run('INSERT INTO furniture_products (category_id, product_code, product_name, price, minimum_stock_level) VALUES (?,?,?,?,?)',
-            [$cat, $code, $name, $price, $min]);
+            [$categoryId, $code, $name, $price, $minimumStock]);
         $id = Database::lastId();
         Audit::log($userId, 'Create product', 'product', $id, 'Success', "$code $name");
         return $id;
@@ -87,10 +103,10 @@ final class ProductModel
 
     public static function update(int $id, array $in, int $userId): void
     {
-        [$code, $name, $cat, $price, $min] = self::validate($in, $id);
+        [$code, $name, $categoryId, $price, $minimumStock] = self::validate($in, $id);
         Database::run('UPDATE furniture_products SET category_id=?, product_code=?, product_name=?, price=?, minimum_stock_level=? WHERE product_id=?',
-            [$cat, $code, $name, $price, $min, $id]);
-        Audit::log($userId, 'Update product', 'product', $id, 'Success', "$code $name, minimum $min");
+            [$categoryId, $code, $name, $price, $minimumStock, $id]);
+        Audit::log($userId, 'Update product', 'product', $id, 'Success', "$code $name, minimum $minimumStock");
     }
 
     public static function setStatus(int $id, string $status, int $userId): void
@@ -102,13 +118,15 @@ final class ProductModel
     /** FR7: permanent deletion only with zero stock and no dependent records; otherwise archive. */
     public static function delete(int $id, int $userId): void
     {
-        $p = self::find($id);
-        if (!$p) throw new BusinessRuleException('Product not found.');
-        if ((int)$p['current_quantity'] !== 0 || self::hasHistory($id)) {
+        $product = self::find($id);
+        if (!$product) {
+            throw new BusinessRuleException('Product not found.');
+        }
+        if ((int)$product['current_quantity'] !== 0 || self::hasHistory($id)) {
             throw new BusinessRuleException('This product has stock or history, so it can only be archived.');
         }
         Database::run('DELETE FROM furniture_products WHERE product_id = ?', [$id]);
-        Audit::log($userId, 'Delete product', 'product', $id, 'Success', $p['product_code'] . ' ' . $p['product_name']);
+        Audit::log($userId, 'Delete product', 'product', $id, 'Success', $product['product_code'] . ' ' . $product['product_name']);
     }
 
     public static function categories(): array
@@ -122,7 +140,9 @@ final class ProductModel
     public static function saveCategory(?int $id, string $name, int $userId): void
     {
         $name = trim($name);
-        if ($name === '' || mb_strlen($name) > 100) throw new BusinessRuleException('Enter a category name of up to 100 characters.');
+        if ($name === '' || mb_strlen($name) > 100) {
+            throw new BusinessRuleException('Enter a category name of up to 100 characters.');
+        }
         if (Database::value('SELECT 1 FROM categories WHERE category_name = ? AND category_id <> ?', [$name, $id ?? 0])) {
             throw new BusinessRuleException("A category called $name already exists.");
         }

@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+// Check that the database has the fields required by the application.
+
 /**
  * Brings an older database up to the current structure, so updating the code without running
  * the migration script does not break sign-in. Only adds what is missing; never removes data.

@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+// A correction refers to a previous movement. A write-off refers to a product and a quantity.
+
 final class RequestController
 {
     public static function correction(): void
@@ -8,28 +10,46 @@ final class RequestController
         $movementId = (int)(post('movement_id') ?: query('movement'));
         if (is_post()) {
             try {
-                $id = RequestService::submitCorrection(Auth::id(), $movementId, post('correct'), post('reason_code'), post('explanation'));
+                $clerkId = Auth::id();
+                $correctQuantity = post('correct');
+                $reasonCode = post('reason_code');
+                $explanation = post('explanation');
+
+                // The clerk enters the correct total. The service works out the difference.
+                $id = RequestService::submitCorrection(
+                    $clerkId, $movementId, $correctQuantity, $reasonCode, $explanation
+                );
                 flash('ok', "Correction request #$id submitted. Stock stays the same until a Store Manager decides.");
                 redirect('my_requests');
-            } catch (BusinessRuleException $ex) {
-                flash('err', $ex->getMessage());
+            } catch (BusinessRuleException $error) {
+                flash('err', $error->getMessage());
             }
         }
-        $own = StockService::ownMovements(Auth::id(), 100);
-        $selected = null;
-        foreach ($own as $m) if ((int)$m['movement_id'] === $movementId) $selected = $m;
-        View::render('clerk/correction', ['title' => 'My adjustment requests', 'own' => $own, 'm' => $selected]);
+        $selected = $movementId > 0 ? StockService::correctable(Auth::id(), $movementId) : null;
+        if (!$selected && $movementId > 0 && !is_post()) {
+            flash('err', 'This entry is unavailable for correction.');
+        }
+        $list = $selected ? [] : StockService::movementPage(Auth::id(), (int)query('pg', '1'), true);
+        View::render('clerk/correction', ['title' => 'My adjustment requests', 'route' => 'correction', 'm' => $selected] + $list);
     }
 
     public static function writeOff(): void
     {
         if (is_post()) {
             try {
-                $id = RequestService::submitWriteOff(Auth::id(), (int)post('product_id'), post('quantity'), post('reason_code'), post('explanation'));
+                $clerkId = Auth::id();
+                $productId = (int) post('product_id');
+                $quantity = post('quantity');
+                $reasonCode = post('reason_code');
+                $explanation = post('explanation');
+
+                $id = RequestService::submitWriteOff(
+                    $clerkId, $productId, $quantity, $reasonCode, $explanation
+                );
                 flash('ok', "Write-off request #$id submitted. Stock stays the same until a Store Manager decides.");
                 redirect('my_requests');
-            } catch (BusinessRuleException $ex) {
-                flash('err', $ex->getMessage());
+            } catch (BusinessRuleException $error) {
+                flash('err', $error->getMessage());
             }
         }
         View::render('clerk/writeoff', ['title' => 'My adjustment requests', 'products' => ProductModel::activeOptions(), 'selected' => (int)post('product_id')]);

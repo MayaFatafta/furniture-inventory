@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+// Prepare the information for the signed-in role before loading its dashboard.
+
 final class DashboardController
 {
     public static function index(): void
@@ -36,9 +38,13 @@ final class DashboardController
      */
     private static function popupDue(array $low): bool
     {
-        if (!$low) return false;
+        if (!$low) {
+            return false;
+        }
         $dismissed = $_SESSION['popup_dismissed'] ?? null;
-        if ($dismissed === null) return true;
+        if ($dismissed === null) {
+            return true;
+        }
         return (bool)array_diff(array_column($low, 'product_id'), $dismissed);
     }
 

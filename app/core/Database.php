@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+// PDO connects PHP to MariaDB. A question mark in SQL marks a value supplied separately by execute().
+
 final class Database
 {
     private static ?PDO $pdo = null;
@@ -8,9 +10,9 @@ final class Database
     public static function pdo(): PDO
     {
         if (self::$pdo === null) {
-            $c = require APP_ROOT . '/config/config.php';
-            $dsn = "mysql:host={$c['db_host']};port={$c['db_port']};dbname={$c['db_name']};charset=utf8mb4";
-            self::$pdo = new PDO($dsn, $c['db_user'], $c['db_pass'], [
+            $config = require APP_ROOT . '/config/config.php';
+            $dsn = "mysql:host={$config['db_host']};port={$config['db_port']};dbname={$config['db_name']};charset=utf8mb4";
+            self::$pdo = new PDO($dsn, $config['db_user'], $config['db_pass'], [
                 PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
                 PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
                 PDO::ATTR_EMULATE_PREPARES => false, // real parameterised statements
@@ -23,31 +25,31 @@ final class Database
 
     public static function all(string $sql, array $params = []): array
     {
-        $st = self::pdo()->prepare($sql);
-        $st->execute($params);
-        return $st->fetchAll();
+        $statement = self::pdo()->prepare($sql);
+        $statement->execute($params);
+        return $statement->fetchAll();
     }
 
     public static function one(string $sql, array $params = []): ?array
     {
-        $st = self::pdo()->prepare($sql);
-        $st->execute($params);
-        $row = $st->fetch();
+        $statement = self::pdo()->prepare($sql);
+        $statement->execute($params);
+        $row = $statement->fetch();
         return $row === false ? null : $row;
     }
 
     public static function value(string $sql, array $params = [])
     {
-        $st = self::pdo()->prepare($sql);
-        $st->execute($params);
-        return $st->fetchColumn();
+        $statement = self::pdo()->prepare($sql);
+        $statement->execute($params);
+        return $statement->fetchColumn();
     }
 
     public static function run(string $sql, array $params = []): int
     {
-        $st = self::pdo()->prepare($sql);
-        $st->execute($params);
-        return $st->rowCount();
+        $statement = self::pdo()->prepare($sql);
+        $statement->execute($params);
+        return $statement->rowCount();
     }
 
     public static function lastId(): int
@@ -59,14 +61,17 @@ final class Database
     public static function transaction(callable $fn)
     {
         $pdo = self::pdo();
+        // Commit every step together. If any step fails, undo all of them.
         $pdo->beginTransaction();
         try {
             $result = $fn($pdo);
             $pdo->commit();
             return $result;
-        } catch (Throwable $t) {
-            if ($pdo->inTransaction()) $pdo->rollBack();
-            throw $t;
+        } catch (Throwable $error) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $error;
         }
     }
 }

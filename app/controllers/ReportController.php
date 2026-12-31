@@ -1,11 +1,19 @@
 <?php
 declare(strict_types=1);
 
+// Use the same filters for the screen and the exported report.
+
 final class ReportController
 {
-    public static function current(): void { self::show('current', 'reports'); }
-    public static function low(): void { self::show('low', 'report_low'); }
-    public static function movements(): void { self::show('movements', 'report_movements'); }
+    public static function current(): void {
+        self::show('current', 'reports');
+    }
+    public static function low(): void {
+        self::show('low', 'report_low');
+    }
+    public static function movements(): void {
+        self::show('movements', 'report_movements');
+    }
 
     private static function show(string $report, string $page): void
     {

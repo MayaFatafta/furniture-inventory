@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+// Save a history entry showing who performed an action and what happened.
+
 final class Audit
 {
     /** Entity types shown in the Store Manager's inventory audit; the rest belong to the Administrator. */

@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+// Collect form values here. UserModel and Settings save the account or setting.
+
 final class AdminController
 {
     public static function accounts(): void
@@ -44,6 +46,13 @@ final class AdminController
         View::render('admin/user_edit', ['title' => 'Administration', 'u' => $u, 'id' => $id, 'roles' => UserModel::roles()]);
     }
 
+    private static function denySetting(string $message): void
+    {
+        // Record the reason without saving the value that was typed.
+        Audit::log(Auth::id(), 'Change setting', 'setting', 0, 'Denied', 'Validation failed. ' . $message);
+        throw new BusinessRuleException($message);
+    }
+
     public static function settings(): void
     {
         if (is_post()) {
@@ -51,12 +60,20 @@ final class AdminController
             $tz = post('report_time_zone');
             $age = whole_number(post('review_age_days'));
             $idle = whole_number(post('idle_timeout_minutes'));
-            if ($name === '' || mb_strlen($name) > 100) throw new BusinessRuleException('Enter a business display name of up to 100 characters.');
-            if (!in_array($tz, DateTimeZone::listIdentifiers(), true)) throw new BusinessRuleException('Choose a valid time zone.');
-            if ($age === null || $age < 1 || $age > 60) throw new BusinessRuleException('Review age must be between 1 and 60 days.');
-            if ($idle === null || $idle < Settings::IDLE_MIN || $idle > Settings::IDLE_MAX) {
-                throw new BusinessRuleException('Idle sign-out must be between ' . Settings::IDLE_MIN . ' and ' . Settings::IDLE_MAX . ' minutes.');
+            // Check every rule before saving any changes. Stop at the first invalid field.
+            if ($name === '' || mb_strlen($name) > 100) {
+                self::denySetting('Enter a business display name of up to 100 characters.');
             }
+            if (!in_array($tz, DateTimeZone::listIdentifiers(), true)) {
+                self::denySetting('Choose a valid time zone.');
+            }
+            if ($age === null || $age < 1 || $age > 60) {
+                self::denySetting('Review age must be between 1 and 60 days.');
+            }
+            if ($idle === null || $idle < Settings::IDLE_MIN || $idle > Settings::IDLE_MAX) {
+                self::denySetting('Idle sign-out must be between ' . Settings::IDLE_MIN . ' and ' . Settings::IDLE_MAX . ' minutes.');
+            }
+
             foreach (['business_name' => $name, 'report_time_zone' => $tz, 'review_age_days' => (string)$age,
                       'idle_timeout_minutes' => (string)$idle] as $k => $v) {
                 $old = $k === 'idle_timeout_minutes' ? (string)Settings::idleTimeoutMinutes() : Settings::get($k);

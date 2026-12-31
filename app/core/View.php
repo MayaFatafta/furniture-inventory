@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+// A controller supplies named values. The page template displays them inside a shared layout.
+
 final class View
 {
     public static function render(string $view, array $data = [], string $layout = 'layout/main'): void

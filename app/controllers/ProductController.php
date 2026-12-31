@@ -1,13 +1,17 @@
 <?php
 declare(strict_types=1);
 
+// Choose the product screen and send edits to ProductModel for validation.
+
 final class ProductController
 {
     public static function index(): void
     {
         $f = ['q' => query('q'), 'category' => query('category'), 'stock' => query('stock')];
         $isManager = Auth::role() === Auth::MANAGER;
-        if (!$isManager && $f['stock'] === 'archived') $f['stock'] = '';
+        if (!$isManager && $f['stock'] === 'archived') {
+            $f['stock'] = '';
+        }
         View::render('shared/products', [
             'title' => 'Products', 'f' => $f, 'isManager' => $isManager,
             'rows' => ProductModel::search($f, $isManager && $f['stock'] === 'archived' || $isManager && $f['stock'] === ''),
@@ -36,8 +40,12 @@ final class ProductController
         if (is_post()) {
             $in = ['code' => post('code'), 'name' => post('name'), 'category' => post('category'), 'price' => post('price'), 'minimum' => post('minimum')];
             try {
-                if ($id) { ProductModel::update($id, $in, Auth::id()); flash('ok', 'Product updated.'); }
-                else { $id = ProductModel::create($in, Auth::id()); flash('ok', 'Product added with zero stock. A Clerk records its opening stock as a receipt.'); }
+                if ($id) {
+                    ProductModel::update($id, $in, Auth::id()); flash('ok', 'Product updated.');
+                }
+                else {
+                    $id = ProductModel::create($in, Auth::id()); flash('ok', 'Product added with zero stock. A Clerk records its opening stock as a receipt.');
+                }
                 redirect('products');
             } catch (BusinessRuleException $ex) {
                 flash('err', $ex->getMessage());

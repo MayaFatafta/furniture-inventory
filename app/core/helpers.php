@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+// Small reusable functions for forms, links, dates and safe HTML output.
+
 /** Escape output for HTML. */
 function e($value): string
 {
@@ -83,7 +85,9 @@ function now_utc(): string
 /** Format a stored UTC timestamp in the configured report time zone. */
 function fmt_dt(?string $utc, string $format = 'D d M Y, H:i'): string
 {
-    if ($utc === null || $utc === '') return '—';
+    if ($utc === null || $utc === '') {
+        return '—';
+    }
     $d = new DateTime($utc, new DateTimeZone('UTC'));
     $d->setTimezone(new DateTimeZone(Settings::timeZone()));
     return $d->format($format);
@@ -93,7 +97,9 @@ function fmt_dt(?string $utc, string $format = 'D d M Y, H:i'): string
 function local_to_utc(string $local): ?string
 {
     $d = DateTime::createFromFormat('Y-m-d\TH:i', $local, new DateTimeZone(Settings::timeZone()));
-    if (!$d) return null;
+    if (!$d) {
+        return null;
+    }
     $d->setTimezone(new DateTimeZone('UTC'));
     return $d->format('Y-m-d H:i:s');
 }
@@ -107,8 +113,12 @@ function local_now_input(): string
 function age_text(string $utc): string
 {
     $secs = time() - (new DateTime($utc, new DateTimeZone('UTC')))->getTimestamp();
-    if ($secs < 3600) return max(1, intdiv($secs, 60)) . ' min';
-    if ($secs < 86400) return intdiv($secs, 3600) . ' h';
+    if ($secs < 3600) {
+        return max(1, intdiv($secs, 60)) . ' min';
+    }
+    if ($secs < 86400) {
+        return intdiv($secs, 3600) . ' h';
+    }
     return intdiv($secs, 86400) . ' d';
 }
 
@@ -132,7 +142,11 @@ function status_badge(string $status): string
 
 function stock_status(array $p): string
 {
-    if ($p['status'] === 'Archived') return 'Archived';
-    if ((int)$p['current_quantity'] < (int)$p['minimum_stock_level']) return 'Low stock'; // FR19: strictly below
+    if ($p['status'] === 'Archived') {
+        return 'Archived';
+    }
+    if ((int)$p['current_quantity'] < (int)$p['minimum_stock_level']) {
+        return 'Low stock'; // FR19: strictly below
+    }
     return 'In stock';
 }

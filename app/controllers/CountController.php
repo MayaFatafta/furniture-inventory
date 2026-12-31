@@ -1,17 +1,25 @@
 <?php
 declare(strict_types=1);
 
+// The clerk records a physical count. A separate manager action decides what happens to it.
+
 final class CountController
 {
     public static function submit(): void
     {
         if (is_post()) {
             try {
-                $id = CountService::submit((int)post('product_id'), Auth::id(), post('counted'), post('note'));
+                $productId = (int) post('product_id');
+                $clerkId = Auth::id();
+                $counted = post('counted');
+                $note = post('note');
+
+                // Save what the clerk saw on the shelf. The manager reviews it later.
+                $id = CountService::submit($productId, $clerkId, $counted, $note);
                 flash('ok', "Count #$id submitted. Stock does not change until a Store Manager approves it.");
                 redirect('my_counts');
-            } catch (BusinessRuleException $ex) {
-                flash('err', $ex->getMessage());
+            } catch (BusinessRuleException $error) {
+                flash('err', $error->getMessage());
             }
         }
         View::render('clerk/count', ['title' => 'Submit count', 'products' => ProductModel::activeOptions(), 'selected' => (int)(post('product_id') ?: query('product'))]);

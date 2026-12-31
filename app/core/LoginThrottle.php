@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+// Count unsuccessful sign-ins and apply a temporary lock when the configured limit is reached.
+
 /**
  * DEF-02 / NFR14: account-level sign-in throttling.
  *
@@ -21,7 +23,9 @@ final class LoginThrottle
     /** Minutes of lock that the given number of consecutive failures earns (0 = no lock). */
     public static function lockMinutes(int $failures): int
     {
-        if ($failures <= self::FREE_ATTEMPTS) return 0;
+        if ($failures <= self::FREE_ATTEMPTS) {
+            return 0;
+        }
         $step = min($failures - self::FREE_ATTEMPTS - 1, 10);
         return min(self::FIRST_LOCK_MINUTES * (2 ** $step), self::MAX_LOCK_MINUTES);
     }
@@ -30,7 +34,9 @@ final class LoginThrottle
     public static function remainingSeconds(array $user, ?int $now = null): int
     {
         $until = $user['sign_in_locked_until'] ?? null;
-        if (!$until) return 0;
+        if (!$until) {
+            return 0;
+        }
         $left = (new DateTime($until, new DateTimeZone('UTC')))->getTimestamp() - ($now ?? time());
         return max(0, $left);
     }
@@ -62,7 +68,9 @@ final class LoginThrottle
     public static function unlock(int $userId, int $adminId): void
     {
         $u = UserModel::find($userId);
-        if (!$u) throw new BusinessRuleException('That account no longer exists.');
+        if (!$u) {
+            throw new BusinessRuleException('That account no longer exists.');
+        }
         self::reset($userId);
         Audit::log($adminId, 'Clear sign-in lock', 'user', $userId, 'Success', $u['full_name']);
     }

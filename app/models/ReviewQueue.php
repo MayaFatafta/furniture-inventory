@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+// Collect items waiting for a manager so older requests are easy to find.
+
 /** Overdue reviews (FR29, peer review F02 and F08). Read-only: waiting never changes a status. */
 final class ReviewQueue
 {

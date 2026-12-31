@@ -1,24 +1,32 @@
 <?php
 declare(strict_types=1);
 
+// Example: if the shelf has 8 and the system has 10, the difference is -2. Submission alone does not change the balance.
+
 /** Physical Stocktaking and Approval (FR12, FR18). */
 final class CountService
 {
     public static function submit(int $productId, int $clerkId, string $countedText, string $note): int
     {
         $counted = whole_number($countedText);
-        if ($counted === null || $counted < 0) throw new BusinessRuleException('Counted quantity must be a whole number of 0 or more.');
-        if (mb_strlen($note) > 1000) throw new BusinessRuleException('The note is too long.');
+        if ($counted === null || $counted < 0) {
+            throw new BusinessRuleException('Counted quantity must be a whole number of 0 or more.');
+        }
+        if (mb_strlen($note) > 1000) {
+            throw new BusinessRuleException('The note is too long.');
+        }
         return Database::transaction(function (PDO $pdo) use ($productId, $clerkId, $counted, $note) {
             // Lock so the recorded quantity and revision are captured consistently (FR18).
-            $p = StockService::lockProduct($pdo, $productId);
-            if ($p['status'] !== 'Active') throw new BusinessRuleException('Counts can only be submitted for active products.');
+            $product = StockService::lockProduct($pdo, $productId);
+            if ($product['status'] !== 'Active') {
+                throw new BusinessRuleException('Counts can only be submitted for active products.');
+            }
             $pdo->prepare('INSERT INTO physical_counts (product_id, submitted_by_user_id, recorded_quantity, counted_quantity,
                            recorded_stock_revision, submitted_at, status, note) VALUES (?,?,?,?,?,?,?,?)')
-                ->execute([$productId, $clerkId, $p['current_quantity'], $counted, $p['stock_revision'], now_utc(), 'Pending', $note ?: null]);
+                ->execute([$productId, $clerkId, $product['current_quantity'], $counted, $product['stock_revision'], now_utc(), 'Pending', $note ?: null]);
             $id = (int)$pdo->lastInsertId();
-            $diff = $counted - (int)$p['current_quantity'];
-            Audit::log($clerkId, 'Submit count', 'count', $id, 'Success', "{$p['product_code']} counted $counted, difference " . signed($diff));
+            $difference = $counted - (int)$product['current_quantity'];
+            Audit::log($clerkId, 'Submit count', 'count', $id, 'Success', "{$product['product_code']} counted $counted, difference " . signed($difference));
             return $id;
         });
     }
@@ -30,20 +38,32 @@ final class CountService
     public static function decide(int $countId, int $managerId, string $decision, string $reason): string
     {
         $reason = trim($reason);
-        if ($reason === '') throw new BusinessRuleException('Enter a decision reason.');
-        if (!in_array($decision, ['approve', 'reject'], true)) throw new BusinessRuleException('Unknown decision.');
+        if ($reason === '') {
+            throw new BusinessRuleException('Enter a decision reason.');
+        }
+        if (!in_array($decision, ['approve', 'reject'], true)) {
+            throw new BusinessRuleException('Unknown decision.');
+        }
 
         return Database::transaction(function (PDO $pdo) use ($countId, $managerId, $decision, $reason) {
-            $st = $pdo->prepare('SELECT * FROM physical_counts WHERE count_id = ? FOR UPDATE');
-            $st->execute([$countId]);
-            $c = $st->fetch();
-            if (!$c) throw new BusinessRuleException('Count not found.');
-            if ($c['status'] !== 'Pending') throw new BusinessRuleException("Count #$countId has already been decided ({$c['status']}).");
-            if ((int)$c['submitted_by_user_id'] === $managerId) throw new BusinessRuleException('You cannot decide a count you submitted.');
+            $statement = $pdo->prepare('SELECT * FROM physical_counts WHERE count_id = ? FOR UPDATE');
+            $statement->execute([$countId]);
+            $countRecord = $statement->fetch();
+            if (!$countRecord) {
+                throw new BusinessRuleException('Count not found.');
+            }
+            if ($countRecord['status'] !== 'Pending') {
+                throw new BusinessRuleException("Count #$countId has already been decided ({$countRecord['status']}).");
+            }
+            if ((int)$countRecord['submitted_by_user_id'] === $managerId) {
+                throw new BusinessRuleException('You cannot decide a count you submitted.');
+            }
             $role = Database::value("SELECT r.role_name FROM users u JOIN roles r ON r.role_id=u.role_id WHERE u.user_id=? AND u.account_status='Active'", [$managerId]);
-            if ($role !== Auth::MANAGER) throw new BusinessRuleException('Only an active Store Manager can decide counts.');
+            if ($role !== Auth::MANAGER) {
+                throw new BusinessRuleException('Only an active Store Manager can decide counts.');
+            }
 
-            $p = StockService::lockProduct($pdo, (int)$c['product_id']);
+            $product = StockService::lockProduct($pdo, (int)$countRecord['product_id']);
             $now = now_utc();
 
             if ($decision === 'reject') {
@@ -54,7 +74,7 @@ final class CountService
                 return 'Rejected';
             }
 
-            if ((int)$p['stock_revision'] !== (int)$c['recorded_stock_revision']) {
+            if ((int)$product['stock_revision'] !== (int)$countRecord['recorded_stock_revision']) {
                 // Count-validity rule: outdated count, no decision record and no adjustment.
                 $pdo->prepare("UPDATE physical_counts SET status='Requires recount' WHERE count_id=?")->execute([$countId]);
                 Audit::log($managerId, 'Approve count', 'count', $countId, 'Denied', 'Stock changed after submission: requires recount');
@@ -65,11 +85,11 @@ final class CountService
             $pdo->prepare("INSERT INTO count_decisions (count_id, reviewed_by_user_id, decision_type, reason, decided_at) VALUES (?,?,?,?,?)")
                 ->execute([$countId, $managerId, 'Approved', $reason, $now]);
             $decisionId = (int)$pdo->lastInsertId();
-            $diff = (int)$c['counted_quantity'] - (int)$c['recorded_quantity'];
-            if ($diff !== 0) {
-                StockService::apply($pdo, $p, $managerId, 'Adjustment', $diff, $now, "Cycle Count Variance · count #$countId", $decisionId, null);
+            $difference = (int)$countRecord['counted_quantity'] - (int)$countRecord['recorded_quantity'];
+            if ($difference !== 0) {
+                StockService::apply($pdo, $product, $managerId, 'Adjustment', $difference, $now, "Cycle Count Variance · count #$countId", $decisionId, null);
             }
-            Audit::log($managerId, 'Approve count', 'count', $countId, 'Success', 'Difference ' . signed($diff) . ($diff ? ', adjustment posted' : ', no adjustment needed'));
+            Audit::log($managerId, 'Approve count', 'count', $countId, 'Success', 'Difference ' . signed($difference) . ($difference ? ', adjustment posted' : ', no adjustment needed'));
             return 'Approved';
         });
     }

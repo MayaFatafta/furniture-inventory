@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+// Read the route table from left to right. Each page selects a controller, a method, allowed roles and an audit category.
+
 /**
  * Front controller (Request Handling component, Figure 8). Every request comes through here:
  * the route table names the controller action, the roles allowed and the audit entity for denials.
@@ -48,6 +50,7 @@ if (!isset($routes[$page])) {
 }
 [$controller, $action, $roles, $entity] = $routes[$page];
 
+// Check permission before calling the controller.
 if ($roles !== null) {
     Auth::requireRole($roles, 'Open ' . str_replace('_', ' ', $page), $entity);
 }
@@ -56,6 +59,7 @@ if (is_post()) {
 }
 
 try {
+    // For example, receive runs StockController::receive().
     $controller::$action();
 } catch (BusinessRuleException $ex) {
     // A broken rule never leaves partial changes: the transaction has already rolled back.

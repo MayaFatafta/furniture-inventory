@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+// A session remembers who signed in. The database tells us which permissions that person has now.
+
 final class Auth
 {
     public const ADMIN = 'Administrator';
@@ -17,39 +19,41 @@ final class Auth
      */
     public static function attempt(string $email, string $password): string
     {
-        $u = Database::one(
+        $account = Database::one(
             'SELECT u.*, r.role_name FROM users u JOIN roles r ON r.role_id = u.role_id WHERE u.email = ?',
             [$email]
         );
-        if ($u && ($left = LoginThrottle::remainingSeconds($u)) > 0) {
+        if ($account && ($left = LoginThrottle::remainingSeconds($account)) > 0) {
             // Refused without checking the password, so guessing during a lock learns nothing.
-            Audit::log((int)$u['user_id'], 'Sign in', 'signin', (int)$u['user_id'], 'Denied', 'Account temporarily locked');
+            Audit::log((int)$account['user_id'], 'Sign in', 'signin', (int)$account['user_id'], 'Denied', 'Account temporarily locked');
             return LoginThrottle::message($left);
         }
-        if (!$u || !password_verify($password, $u['password_hash'])) {
-            if ($u) {
-                Audit::log((int)$u['user_id'], 'Sign in', 'signin', (int)$u['user_id'], 'Denied', 'Wrong password');
-                $minutes = LoginThrottle::recordFailure((int)$u['user_id']);
-                if ($minutes > 0) return LoginThrottle::message($minutes * 60);
+        if (!$account || !password_verify($password, $account['password_hash'])) {
+            if ($account) {
+                Audit::log((int)$account['user_id'], 'Sign in', 'signin', (int)$account['user_id'], 'Denied', 'Wrong password');
+                $minutes = LoginThrottle::recordFailure((int)$account['user_id']);
+                if ($minutes > 0) {
+                    return LoginThrottle::message($minutes * 60);
+                }
             }
             return 'The email or password is not correct.';
         }
-        if ($u['account_status'] !== 'Active') {
-            Audit::log((int)$u['user_id'], 'Sign in', 'signin', (int)$u['user_id'], 'Denied', 'Inactive account');
+        if ($account['account_status'] !== 'Active') {
+            Audit::log((int)$account['user_id'], 'Sign in', 'signin', (int)$account['user_id'], 'Denied', 'Inactive account');
             return 'This account is inactive. Ask the Administrator to reactivate it.';
         }
-        LoginThrottle::reset((int)$u['user_id']);
+        LoginThrottle::reset((int)$account['user_id']);
         if (session_status() === PHP_SESSION_ACTIVE) session_regenerate_id(true);
         // also resets the popup dismissal for the new session (FR23); last_seen starts the idle clock (DEF-03)
-        $_SESSION = ['uid' => (int)$u['user_id'], 'last_seen' => time()];
-        Audit::log((int)$u['user_id'], 'Sign in', 'signin', (int)$u['user_id'], 'Success');
+        $_SESSION = ['uid' => (int)$account['user_id'], 'last_seen' => time()];
+        Audit::log((int)$account['user_id'], 'Sign in', 'signin', (int)$account['user_id'], 'Success');
         return '';
     }
 
     public static function logout(): void
     {
-        if ($u = self::user()) {
-            Audit::log((int)$u['user_id'], 'Sign out', 'signin', (int)$u['user_id']);
+        if ($account = self::user()) {
+            Audit::log((int)$account['user_id'], 'Sign out', 'signin', (int)$account['user_id']);
         }
         $_SESSION = [];
         session_regenerate_id(true);
@@ -66,17 +70,17 @@ final class Auth
             self::$loaded = true;
             $uid = $_SESSION['uid'] ?? null;
             if ($uid) {
-                $u = Database::one(
+                $account = Database::one(
                     'SELECT u.user_id, u.full_name, u.email, u.account_status, r.role_name
                      FROM users u JOIN roles r ON r.role_id = u.role_id WHERE u.user_id = ?',
                     [$uid]
                 );
-                if ($u && $u['account_status'] === 'Active') {
+                if ($account && $account['account_status'] === 'Active') {
                     if (self::idleExpired($_SESSION['last_seen'] ?? null, time(), Settings::idleTimeoutMinutes())) {
-                        self::signOutIdle((int)$u['user_id']);
+                        self::signOutIdle((int)$account['user_id']);
                     } else {
                         $_SESSION['last_seen'] = time();
-                        self::$user = $u;
+                        self::$user = $account;
                     }
                 } else {
                     $_SESSION = [];
@@ -118,13 +122,15 @@ final class Auth
     /** Server-side permission check. A denied attempt is audited and changes no business record. */
     public static function requireRole(array $roles, string $action, string $entity = 'page'): void
     {
-        $u = self::user();
-        if (!$u) {
-            if (!self::$timedOut) flash('err', 'Please sign in to continue.');
+        $account = self::user();
+        if (!$account) {
+            if (!self::$timedOut) {
+                flash('err', 'Please sign in to continue.');
+            }
             redirect('signin');
         }
-        if (!in_array($u['role_name'], $roles, true)) {
-            Audit::log((int)$u['user_id'], $action, $entity, 0, 'Denied', 'Role ' . $u['role_name'] . ' is not permitted');
+        if (!in_array($account['role_name'], $roles, true)) {
+            Audit::log((int)$account['user_id'], $action, $entity, 0, 'Denied', 'Role ' . $account['role_name'] . ' is not permitted');
             http_response_code(403);
             View::render('shared/denied', ['title' => 'Access denied', 'action' => $action]);
             exit;

@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+// Read shared shop settings once and use them for the rest of this request.
+
 final class Settings
 {
     private static ?array $cache = null;
@@ -9,8 +11,8 @@ final class Settings
     {
         if (self::$cache === null) {
             self::$cache = [];
-            foreach (Database::all('SELECT setting_name, setting_value FROM application_settings') as $r) {
-                self::$cache[$r['setting_name']] = $r['setting_value'];
+            foreach (Database::all('SELECT setting_name, setting_value FROM application_settings') as $setting) {
+                self::$cache[$setting['setting_name']] = $setting['setting_value'];
             }
         }
         return self::$cache;
@@ -24,7 +26,9 @@ final class Settings
     public static function timeZone(): string
     {
         $tz = self::get('report_time_zone', 'UTC');
-        return in_array($tz, DateTimeZone::listIdentifiers(), true) ? $tz : 'UTC';
+        // Validate each zone once per request, even for a multi-thousand-row report.
+        static $validated = [];
+        return $validated[$tz] ??= (in_array($tz, DateTimeZone::listIdentifiers(), true) ? $tz : 'UTC');
     }
 
     public static function businessName(): string

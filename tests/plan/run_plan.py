@@ -462,7 +462,7 @@ case("TC-DASH-02", dash02)
 # ------------------------------------------------------------------ access matrix
 ROUTES = {"dashboard": "MCA", "products": "MC", "product_edit": "M", "categories": "M", "lowstock": "MC", "receive": "C", "issue": "C",
           "my_movements": "C", "count": "C", "my_counts": "C", "counts_review": "M", "writeoff": "C", "my_requests": "C",
-          "requests_review": "M", "reports": "M", "report_low": "M", "report_movements": "M", "stock_audit": "M",
+                    "requests_review": "M", "overdue": "M", "reports": "M", "report_low": "M", "report_movements": "M", "stock_audit": "M",
           "accounts": "A", "user_edit": "A", "settings": "A", "admin_audit": "A"}
 def acl02():
     who = {"M": "rana", "C": "samir", "A": "leila"}; wrong = []; checked = 0
@@ -473,7 +473,7 @@ def acl02():
             exp_ok = r in allowed
             if (s == 200) != exp_ok or (not exp_ok and s != 403): wrong.append(f"{k}:{page}={s}")
     must(not wrong, ", ".join(wrong))
-    return f"Typed the address of all 22 pages as each of the 3 roles ({checked} requests): every permitted page returned 200 and every other page 403."
+    return f"Typed the address of all 23 pages as each of the 3 roles ({checked} requests): every permitted page returned 200 and every other page 403."
 case("TC-ACL-02", acl02)
 
 def aud01():
@@ -658,6 +658,13 @@ def perf():
         ts = []
         for _ in range(n):
             t0 = time.time(); body = op.open(BASE + u).read(); ts.append(time.time() - t0)
+            if "export=csv" in u:
+                import csv as csv_reader, io
+                records = csv_reader.reader(io.StringIO(body.decode("utf-8-sig")))
+                if sum(1 for row in records) != int(nm) + 7:
+                    raise ValueError("Incomplete movement CSV or unexpected header")
+            if "export=pdf" in u and not body.startswith(b"%PDF-"):
+                raise ValueError("Invalid filtered PDF")
         return statistics.median(ts), len(body)
     res = {k: timed(u) for k, u in {"dashboard": "?page=dashboard", "products": "?page=products", "search": "?page=products&q=item+1999",
                                      "movements": "?page=report_movements", "lowreport": "?page=report_low"}.items()}
@@ -675,8 +682,8 @@ def perf():
     th = [threading.Thread(target=worker) for _ in range(20)]
     [t.start() for t in th]; [t.join() for t in th]
     lat.sort()
-    out = {"products": np_, "movements": nm, "pages": {k: round(v[0], 3) for k, v in res.items()}, "sizes": {k: v[1] for k, v in res.items()},
-           "csv_s": round(csv[0], 2), "csv_bytes": csv[1], "pdf_s": round(pdf[0], 2),
+    out = {"products": np_, "movements": nm, "pages": {k: v[0] for k, v in res.items()}, "sizes": {k: v[1] for k, v in res.items()},
+           "csv_s": csv[0], "csv_bytes": csv[1], "pdf_s": pdf[0],
            "concurrent": {"requests": len(lat), "errors": len(errs), "median": round(statistics.median(lat), 3), "p95": round(lat[int(len(lat) * 0.95) - 1], 3), "max": round(lat[-1], 3)}}
     json.dump(out, open(os.path.join(OUT, "perf.json"), "w"), indent=1)
     return out
@@ -685,12 +692,12 @@ if ARGS.skip_perf:
 else:
   try:
     pr = perf()
-    pages = pr["pages"]; slow = {k: v for k, v in pages.items() if v > 1.0}
-    st = "Pass" if not slow else "Fail"
-    results["TC-NF-PERF-01"] = {"status": st, "actual": f"With {pr['products']} products and {pr['movements']} movements, median page times: dashboard {pages['dashboard']} s, products {pages['products']} s, search {pages['search']} s, movement report {pages['movements']} s, low-stock report {pages['lowreport']} s. CSV export of all {pr['movements']} movements {pr['csv_s']} s; PDF {pr['pdf_s']} s." + (f" Over 1 s: {', '.join(slow)}." if slow else "")}
+    pages = pr["pages"]; slow = {k: v for k, v in pages.items() if v >= 1.0}
+    st = "Pass" if not slow and pr["csv_s"] <= 10 and pr["pdf_s"] <= 10 else "Fail"
+    results["TC-NF-PERF-01"] = {"status": st, "actual": f"With {pr['products']} products and {pr['movements']} movements, median page times: dashboard {pages['dashboard']} s, products {pages['products']} s, search {pages['search']} s, movement report {pages['movements']} s, low-stock report {pages['lowreport']} s. CSV export of all {pr['movements']} movements {pr['csv_s']} s; filtered Outgoing PDF {pr['pdf_s']} s." + (f" At least 1 s: {', '.join(slow)}." if slow else "")}
     c = pr["concurrent"]
     results["TC-NF-PERF-02"] = {"status": "Pass" if c["errors"] == 0 and c["p95"] < 2 else "Fail",
-                                "actual": f"20 Clerks signed in at once and loaded the dashboard 5 times each ({c['requests']} requests): {c['errors']} errors, median {c['median']} s, 95th percentile {c['p95']} s, slowest {c['max']} s."}
+                                "actual": f"20 sessions using one Clerk account signed in at once and loaded the dashboard 5 times each ({c['requests']} requests): {c['errors']} errors, median {c['median']} s, 95th percentile {c['p95']} s, slowest {c['max']} s."}
   except Exception as e:
     results["TC-NF-PERF-01"] = {"status": "Fail", "actual": f"{type(e).__name__}: {e}"}
   print(json.dumps({k: results[k] for k in ("TC-NF-PERF-01", "TC-NF-PERF-02") if k in results}, indent=1))

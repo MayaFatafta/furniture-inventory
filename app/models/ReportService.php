@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+// Choose the rows first. The column definitions then turn each row into values for the screen or export.
+
 /** Low-Stock Monitoring and Inventory Reports (FR9-FR11, FR13). Screen and export use the same query. */
 final class ReportService
 {
@@ -30,33 +32,45 @@ final class ReportService
                 LEFT JOIN physical_counts pc ON pc.count_id = cd.count_id
                 LEFT JOIN users cs ON cs.user_id = pc.submitted_by_user_id
                 WHERE 1=1";
-        $p = [];
-        if (($f['from'] ?? '') !== '' && ($d = local_to_utc($f['from'] . 'T00:00'))) { $sql .= ' AND m.transaction_date >= ?'; $p[] = $d; }
-        if (($f['to'] ?? '') !== '' && ($d = local_to_utc($f['to'] . 'T23:59'))) { $sql .= ' AND m.transaction_date <= ?'; $p[] = gmdate('Y-m-d H:i:59', strtotime($d)); }
-        if (($f['product'] ?? '') !== '') { $sql .= ' AND m.product_id = ?'; $p[] = (int)$f['product']; }
-        if (in_array($f['type'] ?? '', ['Incoming', 'Outgoing', 'Adjustment'], true)) { $sql .= ' AND m.movement_type = ?'; $p[] = $f['type']; }
+        $parameters = [];
+        if (($f['from'] ?? '') !== '' && ($d = local_to_utc($f['from'] . 'T00:00'))) {
+            $sql .= ' AND m.transaction_date >= ?';
+            $parameters[] = $d;
+        }
+        if (($f['to'] ?? '') !== '' && ($d = local_to_utc($f['to'] . 'T23:59'))) { $sql .= ' AND m.transaction_date <= ?'; $parameters[] = gmdate('Y-m-d H:i:59', strtotime($d)); }
+        if (($f['product'] ?? '') !== '') { $sql .= ' AND m.product_id = ?'; $parameters[] = (int)$f['product']; }
+        if (in_array($f['type'] ?? '', ['Incoming', 'Outgoing', 'Adjustment'], true)) { $sql .= ' AND m.movement_type = ?'; $parameters[] = $f['type']; }
         $sql .= ' ORDER BY m.transaction_date DESC, m.movement_id DESC';
-        if ($limit !== null) $sql .= ' LIMIT ' . max(1, $limit) . ' OFFSET ' . max(0, $offset);
-        return Database::all($sql, $p);
+        if ($limit !== null) {
+            $sql .= ' LIMIT ' . max(1, $limit) . ' OFFSET ' . max(0, $offset);
+        }
+        return Database::all($sql, $parameters);
     }
 
     /** Number of movements matching the filters (for paging the on-screen report; exports always use every row). */
     public static function movementCount(array $f): int
     {
         $sql = 'SELECT COUNT(*) FROM stock_movements m WHERE 1=1';
-        $p = [];
-        if (($f['from'] ?? '') !== '' && ($d = local_to_utc($f['from'] . 'T00:00'))) { $sql .= ' AND m.transaction_date >= ?'; $p[] = $d; }
-        if (($f['to'] ?? '') !== '' && ($d = local_to_utc($f['to'] . 'T23:59'))) { $sql .= ' AND m.transaction_date <= ?'; $p[] = gmdate('Y-m-d H:i:59', strtotime($d)); }
-        if (($f['product'] ?? '') !== '') { $sql .= ' AND m.product_id = ?'; $p[] = (int)$f['product']; }
-        if (in_array($f['type'] ?? '', ['Incoming', 'Outgoing', 'Adjustment'], true)) { $sql .= ' AND m.movement_type = ?'; $p[] = $f['type']; }
-        return (int)Database::value($sql, $p);
+        $parameters = [];
+        if (($f['from'] ?? '') !== '' && ($d = local_to_utc($f['from'] . 'T00:00'))) {
+            $sql .= ' AND m.transaction_date >= ?';
+            $parameters[] = $d;
+        }
+        if (($f['to'] ?? '') !== '' && ($d = local_to_utc($f['to'] . 'T23:59'))) { $sql .= ' AND m.transaction_date <= ?'; $parameters[] = gmdate('Y-m-d H:i:59', strtotime($d)); }
+        if (($f['product'] ?? '') !== '') { $sql .= ' AND m.product_id = ?'; $parameters[] = (int)$f['product']; }
+        if (in_array($f['type'] ?? '', ['Incoming', 'Outgoing', 'Adjustment'], true)) { $sql .= ' AND m.movement_type = ?'; $parameters[] = $f['type']; }
+        return (int)Database::value($sql, $parameters);
     }
 
     /** Who is responsible for a movement, as shown on screen and in exports. */
     public static function people(array $m): string
     {
-        if ($m['request_id']) return "{$m['requester']} / {$m['recorded_by']}";
-        if ($m['count_id']) return "{$m['count_submitter']} / {$m['recorded_by']}";
+        if ($m['request_id']) {
+            return "{$m['requester']} / {$m['recorded_by']}";
+        }
+        if ($m['count_id']) {
+            return "{$m['count_submitter']} / {$m['recorded_by']}";
+        }
         return $m['recorded_by'];
     }
 
@@ -92,13 +106,27 @@ final class ReportService
     public static function describeFilters(string $report, array $f): string
     {
         $parts = [];
-        if (($f['q'] ?? '') !== '') $parts[] = 'search "' . $f['q'] . '"';
-        if (($f['category'] ?? '') !== '') $parts[] = 'category ' . Database::value('SELECT category_name FROM categories WHERE category_id=?', [(int)$f['category']]);
-        if (($f['stock'] ?? '') !== '' && $report === 'current') $parts[] = 'stock status ' . $f['stock'];
-        if (($f['from'] ?? '') !== '') $parts[] = 'from ' . $f['from'];
-        if (($f['to'] ?? '') !== '') $parts[] = 'to ' . $f['to'];
-        if (($f['product'] ?? '') !== '') $parts[] = 'product ' . Database::value('SELECT product_code FROM furniture_products WHERE product_id=?', [(int)$f['product']]);
-        if (($f['type'] ?? '') !== '') $parts[] = 'type ' . $f['type'];
+        if (($f['q'] ?? '') !== '') {
+            $parts[] = 'search "' . $f['q'] . '"';
+        }
+        if (($f['category'] ?? '') !== '') {
+            $parts[] = 'category ' . Database::value('SELECT category_name FROM categories WHERE category_id=?', [(int)$f['category']]);
+        }
+        if (($f['stock'] ?? '') !== '' && $report === 'current') {
+            $parts[] = 'stock status ' . $f['stock'];
+        }
+        if (($f['from'] ?? '') !== '') {
+            $parts[] = 'from ' . $f['from'];
+        }
+        if (($f['to'] ?? '') !== '') {
+            $parts[] = 'to ' . $f['to'];
+        }
+        if (($f['product'] ?? '') !== '') {
+            $parts[] = 'product ' . Database::value('SELECT product_code FROM furniture_products WHERE product_id=?', [(int)$f['product']]);
+        }
+        if (($f['type'] ?? '') !== '') {
+            $parts[] = 'type ' . $f['type'];
+        }
         return $parts ? implode(', ', $parts) : 'none (all rows)';
     }
 
@@ -121,7 +149,7 @@ final class ReportService
     public static function csvText(string $report, array $f, array $user): string
     {
         $rows = self::rows($report, $f);
-        $cols = self::columns($report);
+        $columns = self::columns($report);
         $out = "\xEF\xBB\xBF"; // BOM so Excel reads UTF-8
         $out .= self::csvLine([self::title($report) . ' - ' . Settings::businessName()]);
         $out .= self::csvLine(['Filters: ' . self::describeFilters($report, $f)]);
@@ -129,9 +157,9 @@ final class ReportService
         $out .= self::csvLine(['Generated at: ' . fmt_dt(now_utc(), 'd M Y H:i') . ' ' . Settings::timeZone()]);
         $out .= self::csvLine(['Rows: ' . count($rows)]);
         $out .= "\n";
-        $out .= self::csvLine(array_keys($cols));
+        $out .= self::csvLine(array_keys($columns));
         foreach ($rows as $r) {
-            $out .= self::csvLine(array_map(fn($fn) => (string)$fn($r), array_values($cols)));
+            $out .= self::csvLine(array_map(fn($fn) => (string)$fn($r), array_values($columns)));
         }
         return $out;
     }
@@ -161,9 +189,13 @@ final class ReportService
      */
     public static function csvSafe(string $v): string
     {
-        if ($v === '' || preg_match('/^[+-]?\d+(\.\d+)?$/', $v)) return $v;
+        if ($v === '' || preg_match('/^[+-]?\d+(\.\d+)?$/', $v)) {
+            return $v;
+        }
         foreach (self::CSV_FORMULA_STARTS as $c) {
-            if (str_starts_with($v, $c)) return "'" . $v;
+            if (str_starts_with($v, $c)) {
+                return "'" . $v;
+            }
         }
         return $v;
     }
@@ -171,7 +203,7 @@ final class ReportService
     public static function exportPdf(string $report, array $f, array $user): void
     {
         $rows = self::rows($report, $f);
-        $cols = self::columns($report);
+        $columns = self::columns($report);
         $widths = match ($report) {
             'current' => [70, 220, 120, 80, 80, 100],
             'low' => [70, 240, 120, 80, 80, 80],
@@ -183,8 +215,10 @@ final class ReportService
         $pdf->line('Generated by ' . $user['full_name'] . ' (' . $user['role_name'] . ') on ' . fmt_dt(now_utc(), 'd M Y H:i') . ' ' . Settings::timeZone() . '. Rows: ' . count($rows) . '.');
         $pdf->gap();
         $data = [];
-        foreach ($rows as $r) $data[] = array_map(fn($fn) => (string)$fn($r), array_values($cols));
-        $pdf->table(array_keys($cols), $widths, $data);
+        foreach ($rows as $r) {
+            $data[] = array_map(fn($fn) => (string)$fn($r), array_values($columns));
+        }
+        $pdf->table(array_keys($columns), $widths, $data);
         $file = str_replace(' ', '-', strtolower(self::title($report))) . '-' . gmdate('Ymd-His') . '.pdf';
         header('Content-Type: application/pdf');
         header('Content-Disposition: attachment; filename="' . $file . '"');
