@@ -519,6 +519,73 @@ if ($base !== '') {
             ok((bool)Database::value("SELECT 1 FROM audit_records WHERE user_id = ? AND outcome = 'Denied' AND action = 'Open overdue'", [$uid]), 'denial not audited');
         }
     });
+    resetDb();
+    // Each test sets random passwords on the disposable fixture database.
+    $setPassword = function (int $id) {
+        $password = bin2hex(random_bytes(12));
+        Database::run('UPDATE users SET password_hash=? WHERE user_id=?', [password_hash($password, PASSWORD_DEFAULT), $id]);
+        return $password;
+    };
+    check('PW-01', 'Existing data survives the password migration', function () use ($session, $setPassword) {
+        $initial = $setPassword(SAMIR);
+        Database::pdo()->exec('ALTER TABLE users DROP COLUMN must_change_password, DROP COLUMN password_version');
+        $s = $session();
+        $s->login(UserModel::find(SAMIR)['email'], $initial);
+        ok(str_contains($s->req('dashboard')[1], 'Change password'));
+        ok((int)UserModel::find(SAMIR)['must_change_password'] === 0);
+    });
+    foreach ([LEILA, RANA, SAMIR] as $id) {
+        check("PW-SELF-$id", 'Own password change, validation, session expiry and audit', function () use ($session, $setPassword, $id) {
+            $initial = $setPassword($id);
+            $new = bin2hex(random_bytes(12));
+            $email = UserModel::find($id)['email'];
+            $s = $session();
+            $other = $session();
+            $s->login($email, $initial);
+            $other->login($email, $initial);
+            $form = ['csrf' => $s->csrf('change_password'), 'current_password' => $initial,
+                     'new_password' => $new, 'confirm_password' => $new];
+            ok($s->req('change_password', ['csrf' => ''] + $form)[0] === 400);
+            foreach ([['current_password' => 'incorrect'], ['confirm_password' => 'different'],
+                      ['new_password' => 'short', 'confirm_password' => 'short'],
+                      ['new_password' => $initial, 'confirm_password' => $initial]] as $bad) {
+                $s->req('change_password', $bad + $form);
+                ok(password_verify($initial, UserModel::find($id)['password_hash']));
+            }
+            ok(str_contains($s->req('change_password', $form)[1], 'Password changed.'));
+            ok(password_verify($new, UserModel::find($id)['password_hash']));
+            ok(str_contains($other->req('dashboard')[1], 'Sign in'));
+            $events = Database::all("SELECT outcome, details FROM audit_records WHERE user_id=? AND action='Change password'", [$id]);
+            ok(array_column($events, 'outcome') !== [] && count($events) === 5);
+            ok(count(array_filter($events, fn($r) => $r['outcome'] === 'Denied')) === 4);
+            ok(!str_contains(json_encode($events), $initial) && !str_contains(json_encode($events), $new));
+        });
+    }
+    check('PW-RESET', 'Temporary password blocks pages and writes until changed, with sign-out allowed', function () use ($session, $setPassword) {
+        $admin = $session();
+        $admin->login(UserModel::find(LEILA)['email'], $setPassword(LEILA));
+        $old = $setPassword(SAMIR);
+        $clerk = UserModel::find(SAMIR);
+        $s = $session();
+        $s->login($clerk['email'], $old);
+        $temp = bin2hex(random_bytes(12));
+        $admin->req('user_edit', ['csrf' => $admin->csrf(), 'password' => $temp, 'role_id' => $clerk['role_id'],
+            'full_name' => $clerk['full_name'], 'email' => $clerk['email'], 'account_status' => 'Active'], ['id' => SAMIR]);
+        ok(str_contains($s->req('dashboard')[1], 'Sign in'), 'old session still active');
+        ok(str_contains($s->login($clerk['email'], $old), 'not correct'));
+        ok(str_contains($s->login($clerk['email'], $temp), 'Replace your temporary password'));
+        ok(str_contains($s->req('products')[1], 'Replace your temporary password'));
+        $before = movements();
+        $result = $s->req('receive', ['csrf' => $s->csrf(), 'product_id' => OAK, 'quantity' => 1, 'date' => localNow(), 'reference' => 'test']);
+        ok(str_contains($result[1], 'Replace your temporary password') && movements() === $before);
+        ok(str_contains($s->req('signout', ['csrf' => $s->csrf()])[1], 'Sign in'));
+        $s->login($clerk['email'], $temp);
+        $new = bin2hex(random_bytes(12));
+        $s->req('change_password', ['csrf' => $s->csrf(), 'current_password' => $temp, 'new_password' => $new, 'confirm_password' => $new]);
+        ok((int)UserModel::find(SAMIR)['must_change_password'] === 0);
+        ok(str_contains($session()->login($clerk['email'], $temp), 'not correct'));
+        ok(str_contains($session()->login($clerk['email'], $new), 'Change password'));
+    });
 }
 
 resetDb();

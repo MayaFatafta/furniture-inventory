@@ -115,9 +115,16 @@ def auth06():
     P.fill("#email", "huda@furnitureco.example"); P.fill("#password", "Clerk123!"); P.click("button[type=submit]")
     old_refused = "not correct" in P.content()
     P.fill("#email", "huda@furnitureco.example"); P.fill("#password", "NewClerk456!"); P.click("button[type=submit]")
-    must("signin" not in P.url, "new password refused")
     must(old_refused, "old password still accepted")
-    return "Administrator set a new password; the old password was refused and the new one signed Huda in. No email was needed."
+    must("change_password" in P.url, "reset did not require replacement")
+    P.goto(BASE + "?page=dashboard")
+    must("change_password" in P.url, "dashboard accessible during reset")
+    P.fill("#current_password", "NewClerk456!")
+    P.fill("#new_password", "UpdatedTest789!")
+    P.fill("#confirm_password", "UpdatedTest789!")
+    P.click("text=Save password")
+    must("dashboard" in P.url, "password change did not return to dashboard")
+    return "Old password refused. The temporary password required replacement before dashboard access."
 case("TC-AUTH-06", auth06)
 
 def auth07():
@@ -337,7 +344,7 @@ case("TC-OWN-02", own02)
 # ------------------------------------------------------------------ low stock and popup
 def low02():
     a.login("huda") if False else None
-    a.ctx.clear_cookies(); P.goto(BASE + "?page=signin"); P.fill("#email", "huda@furnitureco.example"); P.fill("#password", "NewClerk456!"); P.click("button[type=submit]")
+    a.ctx.clear_cookies(); P.goto(BASE + "?page=signin"); P.fill("#email", "huda@furnitureco.example"); P.fill("#password", "UpdatedTest789!"); P.click("button[type=submit]")
     must(P.locator(".modal").is_visible(), "no popup")
     listed = P.locator(".modal tbody tr").count() or P.locator(".modal li").count()
     exp = int(val("SELECT COUNT(*) FROM furniture_products WHERE status='Active' AND current_quantity<minimum_stock_level"))
@@ -351,7 +358,7 @@ def low03():
     hidden = not P.locator(".modal").is_visible()
     link = P.locator("a[href*='lowstock']").count() > 0
     ctx_before = val("SELECT COUNT(*) FROM furniture_products")
-    a.ctx.clear_cookies(); P.goto(BASE + "?page=signin"); P.fill("#email", "huda@furnitureco.example"); P.fill("#password", "NewClerk456!"); P.click("button[type=submit]")
+    a.ctx.clear_cookies(); P.goto(BASE + "?page=signin"); P.fill("#email", "huda@furnitureco.example"); P.fill("#password", "UpdatedTest789!"); P.click("button[type=submit]")
     again = P.locator(".modal").is_visible()
     must(hidden and link and again, f"{hidden} {link} {again}")
     return "After Close the popup stayed hidden on later dashboard visits while the low-stock link remained; it appeared again at the next sign-in."
@@ -390,7 +397,7 @@ case("TC-CNT-08", cnt08)
 
 def req10():
     a.login("huda") if False else None
-    a.ctx.clear_cookies(); P.goto(BASE + "?page=signin"); P.fill("#email", "huda@furnitureco.example"); P.fill("#password", "NewClerk456!"); P.click("button[type=submit]")
+    a.ctx.clear_cookies(); P.goto(BASE + "?page=signin"); P.fill("#email", "huda@furnitureco.example"); P.fill("#password", "UpdatedTest789!"); P.click("button[type=submit]")
     a.go("my_requests"); txt = P.locator("body").inner_text()
     tariq = val("SELECT COUNT(*) FROM adjustment_requests r JOIN users u ON u.user_id=r.requested_by_user_id WHERE u.full_name LIKE 'Tariq%'") if True else 0
     must("Tariq" not in txt and P.locator("button[value=approve]").count() == 0, "other users or approve buttons visible")
@@ -460,7 +467,7 @@ def dash02():
 case("TC-DASH-02", dash02)
 
 # ------------------------------------------------------------------ access matrix
-ROUTES = {"dashboard": "MCA", "products": "MC", "product_edit": "M", "categories": "M", "lowstock": "MC", "receive": "C", "issue": "C",
+ROUTES = {"change_password": "MCA", "dashboard": "MCA", "products": "MC", "product_edit": "M", "categories": "M", "lowstock": "MC", "receive": "C", "issue": "C",
           "my_movements": "C", "count": "C", "my_counts": "C", "counts_review": "M", "writeoff": "C", "my_requests": "C",
                     "requests_review": "M", "overdue": "M", "reports": "M", "report_low": "M", "report_movements": "M", "stock_audit": "M",
           "accounts": "A", "user_edit": "A", "settings": "A", "admin_audit": "A"}
@@ -473,7 +480,7 @@ def acl02():
             exp_ok = r in allowed
             if (s == 200) != exp_ok or (not exp_ok and s != 403): wrong.append(f"{k}:{page}={s}")
     must(not wrong, ", ".join(wrong))
-    return f"Typed the address of all 23 pages as each of the 3 roles ({checked} requests): every permitted page returned 200 and every other page 403."
+    return f"Typed the address of all {len(ROUTES)} pages as each of the 3 roles ({checked} requests): every permitted page returned 200 and every other page 403."
 case("TC-ACL-02", acl02)
 
 def aud01():

@@ -14,6 +14,7 @@ const M = Auth::MANAGER, C = Auth::CLERK, A = Auth::ADMIN;
 $routes = [
     // page               => [controller, action, allowed roles (null = public), audit entity]
     'signin'              => ['AuthController', 'signin', null, 'signin'],
+    'change_password'     => ['AuthController', 'changePassword', [M, C, A], 'user'],
     'signout'             => ['AuthController', 'signout', [M, C, A], 'signin'],
     'dashboard'           => ['DashboardController', 'index', [M, C, A], 'page'],
     'dismiss_popup'       => ['DashboardController', 'dismissPopup', [M, C], 'page'],
@@ -44,6 +45,10 @@ $routes = [
 ];
 
 $page = query('page', Auth::user() ? 'dashboard' : 'signin');
+// Apply the restriction to every route, including direct links and form submissions.
+if (!empty(Auth::user()['must_change_password']) && !in_array($page, ['change_password', 'signout'], true)) {
+    redirect('change_password');
+}
 if (!isset($routes[$page])) {
     http_response_code(404);
     $page = Auth::user() ? 'dashboard' : 'signin';

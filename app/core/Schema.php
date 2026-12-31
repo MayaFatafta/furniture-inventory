@@ -1,32 +1,33 @@
 <?php
 declare(strict_types=1);
 
-// Check that the database has the fields required by the application.
-
-/**
- * Brings an older database up to the current structure, so updating the code without running
- * the migration script does not break sign-in. Only adds what is missing; never removes data.
- * Same change as database/migrations/2026-12-13_def02_def03_signin_lock_idle_timeout.sql.
- */
 final class Schema
 {
     private static bool $checked = false;
 
+    // Existing databases keep their data. Only missing columns are added.
     public static function ensure(): void
     {
         if (self::$checked) return;
-        self::$checked = true;
-        if (Database::value("SHOW COLUMNS FROM users LIKE 'sign_in_locked_until'")) return;
-        try {
-            Database::pdo()->exec(
-                'ALTER TABLE users
-                   ADD COLUMN IF NOT EXISTS failed_sign_ins INT UNSIGNED NOT NULL DEFAULT 0 AFTER account_status,
-                   ADD COLUMN IF NOT EXISTS sign_in_locked_until DATETIME NULL AFTER failed_sign_ins'
-            );
-        } catch (PDOException $ex) {
-            error_log((string)$ex);
-            throw new BusinessRuleException('The database needs the 13 December 2026 update. Ask the Administrator to run '
-                . 'database\\migrations\\2026-12-13_def02_def03_signin_lock_idle_timeout.sql (see the README).');
+
+        $required = [
+            'failed_sign_ins' => 'INT UNSIGNED NOT NULL DEFAULT 0',
+            'sign_in_locked_until' => 'DATETIME NULL',
+            'must_change_password' => 'TINYINT(1) NOT NULL DEFAULT 0',
+            'password_version' => 'INT UNSIGNED NOT NULL DEFAULT 0',
+        ];
+        $columns = array_column(Database::all('SHOW COLUMNS FROM users'), 'Field');
+        foreach ($required as $name => $definition) {
+            if (in_array($name, $columns, true)) continue;
+            try {
+                Database::run("ALTER TABLE users ADD COLUMN $name $definition");
+            } catch (PDOException $error) {
+                // Another sign-in may have added the same column at the same time.
+                if (($error->errorInfo[1] ?? null) !== 1060) {
+                    throw new BusinessRuleException('The users table needs an update. Ask the Administrator to check the database migrations.');
+                }
+            }
         }
+        self::$checked = true;
     }
 }

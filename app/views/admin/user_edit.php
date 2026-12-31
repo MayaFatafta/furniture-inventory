@@ -18,7 +18,12 @@
                 <option <?= ($u['account_status'] ?? 'Active') === $s ? 'selected' : '' ?>><?= $s ?></option><?php endforeach; ?>
             </select>
         </div>
-        <div class="f"><label for="password"><?= $id ? 'New password (leave blank to keep)' : 'Temporary password' ?></label><input id="password" name="password" type="password" minlength="8" <?= $id ? '' : 'required' ?> autocomplete="new-password">
+        <?php if ($id === Auth::id()): ?>
+            <a href="<?= e(url('change_password')) ?>">Change your own password</a>
+        <?php else: ?>
+        <div class="f"><label for="password"><?= $id ? 'Temporary reset password (leave blank to keep)' : 'Initial password' ?></label><input id="password" name="password" type="password" minlength="8" <?= $id ? '' : 'required' ?> autocomplete="new-password">
+            <?php if ($id): ?><small>A reset signs the user out. They must replace the temporary password at the next sign-in.</small><?php endif; ?>
         </div>
+        <?php endif; ?>
     </div><button class="btn p">Save account</button><a class="btn" href="<?= e(url('accounts')) ?>">Cancel</a>
 </form>

@@ -21,6 +21,8 @@ CREATE TABLE users (
   full_name      VARCHAR(120) NOT NULL,
   email          VARCHAR(254) NOT NULL,
   password_hash  VARCHAR(255) NOT NULL,
+  must_change_password TINYINT(1) NOT NULL DEFAULT 0,
+  password_version INT UNSIGNED NOT NULL DEFAULT 0,
   account_status VARCHAR(10) NOT NULL DEFAULT 'Active',
   failed_sign_ins INT UNSIGNED NOT NULL DEFAULT 0,  -- DEF-02: wrong passwords in a row
   sign_in_locked_until DATETIME NULL,              -- DEF-02: temporary lock end (UTC)

@@ -1,4 +1,6 @@
-<?php $u = Auth::user(); $nav = View::nav(); $active = View::navParent(query('page', 'dashboard')); ?>
+<?php $u = Auth::user(); $nav = empty($u['must_change_password']) ? View::nav() : [];
+$nav['change_password'] = 'Change password';
+ $active = View::navParent(query('page', 'dashboard')); ?>
 <!DOCTYPE html>
 <html lang="en">
     <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">

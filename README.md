@@ -146,6 +146,8 @@ py tests\browser\export_checks.py --base http://localhost/furniture-inventory/pu
 ## Notes and limits
 
 * All timestamps are stored in UTC; the report time zone only changes how they are displayed (FR6).
-* Password recovery (FR2, Should have) is done by the Administrator resetting the password. There is no email reset.
+* All roles can use **Change password** to replace their own password. Enter the current password and the new password twice. Other sessions expire on their next request.
+* For recovery (FR2), an Administrator verifies the user's identity and sets a temporary password in User accounts. Give it to the user privately. The next sign-in only allows replacing it or signing out. No email reset is needed. New accounts keep the original initial-password workflow.
+* Existing installations automatically add two columns to users at sign-in. If the app cannot alter tables, run database/migrations/part2_passwords.sql once on a pre-upgrade database. Never import schema.sql to upgrade. Sign in again after updating.
 * The scheduled summary (FR24) and the dedicated phone count screen (FR30) are not built. The normal screens are responsive and work on a phone.
 * Requires MariaDB 10.4+ or MySQL 8.0.16+ (CHECK constraints are enforced from those versions).

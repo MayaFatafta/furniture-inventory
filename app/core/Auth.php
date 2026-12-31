@@ -19,6 +19,7 @@ final class Auth
      */
     public static function attempt(string $email, string $password): string
     {
+        Schema::ensure();
         $account = Database::one(
             'SELECT u.*, r.role_name FROM users u JOIN roles r ON r.role_id = u.role_id WHERE u.email = ?',
             [$email]
@@ -45,7 +46,7 @@ final class Auth
         LoginThrottle::reset((int)$account['user_id']);
         if (session_status() === PHP_SESSION_ACTIVE) session_regenerate_id(true);
         // also resets the popup dismissal for the new session (FR23); last_seen starts the idle clock (DEF-03)
-        $_SESSION = ['uid' => (int)$account['user_id'], 'last_seen' => time()];
+        $_SESSION = ['uid' => (int)$account['user_id'], 'password_version' => (int)$account['password_version'], 'last_seen' => time()];
         Audit::log((int)$account['user_id'], 'Sign in', 'signin', (int)$account['user_id'], 'Success');
         return '';
     }
@@ -69,13 +70,20 @@ final class Auth
         if (!self::$loaded) {
             self::$loaded = true;
             $uid = $_SESSION['uid'] ?? null;
+            if ($uid && !isset($_SESSION['password_version'])) {
+                // Sessions created before this upgrade need a fresh sign-in.
+                $_SESSION = [];
+                return null;
+            }
             if ($uid) {
                 $account = Database::one(
-                    'SELECT u.user_id, u.full_name, u.email, u.account_status, r.role_name
+                    'SELECT u.user_id, u.full_name, u.email, u.account_status, u.must_change_password, u.password_version, r.role_name
                      FROM users u JOIN roles r ON r.role_id = u.role_id WHERE u.user_id = ?',
                     [$uid]
                 );
-                if ($account && $account['account_status'] === 'Active') {
+                // A reset or a change invalidates every session on the previous version.
+                if ($account && $account['account_status'] === 'Active'
+                    && (int)$account['password_version'] === $_SESSION['password_version']) {
                     if (self::idleExpired($_SESSION['last_seen'] ?? null, time(), Settings::idleTimeoutMinutes())) {
                         self::signOutIdle((int)$account['user_id']);
                     } else {
