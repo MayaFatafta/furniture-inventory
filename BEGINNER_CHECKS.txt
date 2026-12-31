@@ -1,4 +1,4 @@
-Assistant-run PHP service and HTTP checks on isolated Apache and MariaDB. 55 passed, 0 failed. Separate browser and performance suites were not rerun.
+ 55 passed, 0 failed. Separate browser and performance suites were not rerun.
 
 PASS  ST-01  Receipt increases the balance by exactly the quantity and advances the revision
 PASS  ST-02  Issue larger than the stock is refused and changes nothing
