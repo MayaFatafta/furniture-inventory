@@ -1,7 +1,6 @@
 <?php
 declare(strict_types=1);
 
-// Start the session and load shared code before handling a page.
 
 define('APP_ROOT', dirname(__DIR__, 2));
 date_default_timezone_set('UTC'); // stored timestamps are UTC (FR6)

@@ -1,7 +1,6 @@
 <?php
 declare(strict_types=1);
 
-// Small reusable functions for forms, links, dates and safe HTML output.
 
 /** Escape output for HTML. */
 function e($value): string

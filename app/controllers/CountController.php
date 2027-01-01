@@ -14,7 +14,6 @@ final class CountController
                 $counted = post('counted');
                 $note = post('note');
 
-                // Save what the clerk saw on the shelf. The manager reviews it later.
                 $id = CountService::submit($productId, $clerkId, $counted, $note);
                 flash('ok', "Count #$id submitted. Stock does not change until a Store Manager approves it.");
                 redirect('my_counts');

@@ -43,9 +43,12 @@ def run():
         a.go("correction", movement=mid); P.fill("#correct", "10")
         P.fill("#explanation", "Typed 100 instead of 10. Supplier delivery note 82 lists 10 tables and the shelf holds 20 in total.")
         a.shot("c_correction", False); P.click("text=Submit correction request"); assert "submitted" in a.flash(), a.flash()
-        # duplicate correction on the same movement is refused
-        a.go("correction", movement=mid); P.fill("#correct", "12"); P.fill("#explanation", "again"); P.click("text=Submit correction request")
-        assert "already has a pending" in a.flash(), a.flash()
+        # Pending entries are rejected when opening the selector, before a second form is shown.
+        a.go("correction", movement=mid)
+        assert "unavailable for correction" in a.flash(), a.flash()
+        assert P.locator("#correct").count() == 0
+        assert env.val("SELECT COUNT(*) FROM adjustment_requests WHERE original_movement_id=" + str(int(mid))) == "1"
+        a.shot("c_duplicate_blocked", False)
 
         # write-offs
         a.go("writeoff"); a.select_label("#product_id", "Dining chair"); P.fill("#quantity", "5"); P.fill("#explanation", "x")

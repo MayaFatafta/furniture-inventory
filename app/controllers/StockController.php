@@ -1,7 +1,6 @@
 <?php
 declare(strict_types=1);
 
-// A receipt and an issue use the same form. The controller chooses the direction and sends the form data to StockService.
 
 final class StockController
 {
@@ -22,7 +21,6 @@ final class StockController
             $label = 'Issue';
         }
 
-        // A visitor opening the form has no previous answers.
         $old = [];
 
         if (is_post()) {
@@ -35,7 +33,6 @@ final class StockController
             $reference = post('reference');
 
             try {
-                // Let the service check the values and save the movement.
                 $id = StockService::record(
                     $productId, $clerkId, $type, $quantity, $date, $reference
                 );

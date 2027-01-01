@@ -1,7 +1,6 @@
 <?php
 declare(strict_types=1);
 
-// Choose the product screen and send edits to ProductModel for validation.
 
 final class ProductController
 {

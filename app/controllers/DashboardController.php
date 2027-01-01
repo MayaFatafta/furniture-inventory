@@ -1,7 +1,6 @@
 <?php
 declare(strict_types=1);
 
-// Prepare the information for the signed-in role before loading its dashboard.
 
 final class DashboardController
 {

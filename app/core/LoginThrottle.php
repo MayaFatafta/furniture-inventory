@@ -1,7 +1,6 @@
 <?php
 declare(strict_types=1);
 
-// Count unsuccessful sign-ins and apply a temporary lock when the configured limit is reached.
 
 /**
  * DEF-02 / NFR14: account-level sign-in throttling.

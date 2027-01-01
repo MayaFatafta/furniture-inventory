@@ -1,7 +1,6 @@
 <?php
 declare(strict_types=1);
 
-// Collect form values here. UserModel and Settings save the account or setting.
 
 final class AdminController
 {
@@ -60,7 +59,6 @@ final class AdminController
             $tz = post('report_time_zone');
             $age = whole_number(post('review_age_days'));
             $idle = whole_number(post('idle_timeout_minutes'));
-            // Check every rule before saving any changes. Stop at the first invalid field.
             if ($name === '' || mb_strlen($name) > 100) {
                 self::denySetting('Enter a business display name of up to 100 characters.');
             }

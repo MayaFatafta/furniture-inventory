@@ -1,7 +1,6 @@
 <?php
 declare(strict_types=1);
 
-// PDO connects PHP to MariaDB. A question mark in SQL marks a value supplied separately by execute().
 
 final class Database
 {
@@ -61,7 +60,6 @@ final class Database
     public static function transaction(callable $fn)
     {
         $pdo = self::pdo();
-        // Commit every step together. If any step fails, undo all of them.
         $pdo->beginTransaction();
         try {
             $result = $fn($pdo);

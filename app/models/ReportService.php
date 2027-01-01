@@ -1,7 +1,6 @@
 <?php
 declare(strict_types=1);
 
-// Choose the rows first. The column definitions then turn each row into values for the screen or export.
 
 /** Low-Stock Monitoring and Inventory Reports (FR9-FR11, FR13). Screen and export use the same query. */
 final class ReportService

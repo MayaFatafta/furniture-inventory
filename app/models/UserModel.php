@@ -1,7 +1,6 @@
 <?php
 declare(strict_types=1);
 
-// Check the role and account details before saving. Historical movements still refer to the same user ID.
 
 /** Users, Roles and Settings component (FR4, FR5). */
 final class UserModel

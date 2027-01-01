@@ -1,7 +1,6 @@
 <?php
 declare(strict_types=1);
 
-// Show the sign-in form or check the submitted details. The Auth class handles the account checks.
 
 final class AuthController
 {

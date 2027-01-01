@@ -61,7 +61,6 @@ final class RequestService
     /** FR26: write-off of damaged or lost stock, no more than the recorded balance. */
     public static function submitWriteOff(int $clerkId, int $productId, string $qtyText, string $reason, string $explanation): int
     {
-        // Form values arrive as text. Check the number before using it.
         $quantity = whole_number($qtyText);
         if ($quantity === null || $quantity <= 0) {
             throw new BusinessRuleException('Write-off quantity must be a positive whole number.');

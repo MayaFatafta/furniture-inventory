@@ -1,7 +1,6 @@
 <?php
 declare(strict_types=1);
 
-// Show the inventory audit trail to authorised users.
 
 final class AuditController
 {

@@ -1,7 +1,6 @@
 <?php
 declare(strict_types=1);
 
-// Example: start with 10 chairs. Receiving 3 adds 3. Issuing 3 subtracts 3. Both operations save a movement.
 
 /**
  * Stock Movement Processing (Figure 8). Every balance change goes through this class, inside one
@@ -13,7 +12,6 @@ final class StockService
     /** FR16 / FR17: Clerk receipt or issue. */
     public static function record(int $productId, int $userId, string $type, string $qtyText, string $localDate, string $reference): int
     {
-        // Form values arrive as text. Check the number before using it.
         $quantity = whole_number($qtyText);
         if ($quantity === null || $quantity <= 0) {
             throw new BusinessRuleException('Quantity must be a positive whole number.');
@@ -38,7 +36,6 @@ final class StockService
             if ($product['status'] !== 'Active') {
                 throw new BusinessRuleException('Stock can only be moved for an active product.');
             }
-            // Receipts add stock. Issues subtract it.
             if ($type === 'Incoming') {
                 $change = $quantity;
                 $auditAction = 'Receive stock';

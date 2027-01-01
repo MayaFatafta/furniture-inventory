@@ -1,7 +1,6 @@
 <?php
 declare(strict_types=1);
 
-// Save a history entry showing who performed an action and what happened.
 
 final class Audit
 {
