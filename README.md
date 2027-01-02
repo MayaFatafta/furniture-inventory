@@ -64,7 +64,14 @@ PHP 8.2 receives security fixes only until 31 December 2026 (<https://www.php.ne
 | PHP 8.4.28 + MariaDB 10.11.19 (XAMPP, Windows) | 39/39 tests and the browser test plan passed on 12 Dec 2026, before the DEF-02/DEF-03 changes. |
 | PHP 8.3.6 + MariaDB 10.11.14 (sandbox), 13 Dec 2026 | After DEF-02/DEF-03: 49/49 tests and 50/50 browser test-plan cases pass. |
 | PHP 8.4.28 (XAMPP, Windows), 20 Dec 2026 | Re-run after DEF-02/DEF-03/DEF-04: 49 tests, 49 passed, 0 failed; browser test plan 50/50 passed. |
-| PHP 8.3.6 + MariaDB 10.11.14 (sandbox), 21 Dec 2026 | After DEF-06/DEF-07: 52 tests, 52 passed, 0 failed; browser test plan 50/50; export browser checks 3/3. Not yet re-run on PHP 8.4. |
+| PHP 8.3.6 + MariaDB 10.11.14 (sandbox), 21 Dec 2026 | After DEF-06/DEF-07: 52 tests, 52 passed, 0 failed; browser test plan 50/50; export browser checks 3/3. |
+| PHP 8.4.28 + MariaDB 10.11.19 (isolated XAMPP, Windows), 1 Jan 2027, Amman time | **60/60 PHP tests**, **50/50 browser plan cases** and **3/3 export checks** passed. |
+
+The latest results above come from an assistant-run audit of [build 028d94b](https://github.com/MayaFatafta/furniture-inventory/commit/028d94be36ed00c479c1b78e78e1c884ce6ab84d). The suites overlap, so their totals are reported separately.
+
+**Access control (TC-ACL-02).** The audit requested each of 24 protected pages as the Stock Clerk, Store Manager and Administrator. All **72 requests** returned the expected response (HTTP 200 for permitted access or 403 for denied access).
+
+**Earlier runs.** [CHECKS.txt](CHECKS.txt) records 55 passing PHP tests. Five additional tests in the audit covered migration, a password change for each of the three roles and a forced change after an administrator reset. [last_plan_run.txt](tests/plan/results/last_plan_run.txt) records an earlier access check of 22 pages across three roles (66 requests).
 
 Changes made for PHP 8.4: the CSV export writes its own RFC 4180 lines instead of relying on `fputcsv()`'s default escape character (deprecated in 8.4), and the test helper's nullable parameter is declared as `?array`.
 
@@ -121,11 +128,10 @@ C:\xampp\php\php.exe tests\run_tests.php
 C:\xampp\php\php.exe tests\run_tests.php http://localhost/furniture-inventory/public/index.php
 ```
 
-The first form checks the business rules directly (39 tests, including the sign-in lock, idle-limit, automatic
-database upgrade and CSV formula-injection rules).
-The second also checks roles, sessions, CSRF, exports (including that they use unapplied on-screen filters), two
-concurrency cases, the sign-in lock with the Administrator alert, the idle setting and an idle sign-out over HTTP
-(13 more tests, 52 in total).
+The first command runs **41 business-rule tests** against the test database.
+The second runs those same 41 tests plus **19 HTTP tests**, for **60 tests in total**.
+The HTTP tests cover role permissions, sessions, CSRF protection, exports, concurrent changes,
+sign-in locks, idle sign-out, overdue reviews and password changes.
 The idle sign-out test rewinds the session's last-activity time in PHP's session folder; if it cannot reach
 that folder it waits 65 seconds instead. The HTTP tests need the PHP `curl` extension,
 which XAMPP enables by default.
