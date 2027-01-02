@@ -2,27 +2,27 @@
  "products": "2014",
  "movements": "50022",
  "pages": {
-  "dashboard": 0.01,
-  "products": 0.015,
-  "search": 0.003,
-  "movements": 0.113,
-  "lowreport": 0.007
+  "dashboard": 0.034594058990478516,
+  "products": 0.04976153373718262,
+  "search": 0.020673274993896484,
+  "movements": 0.19614839553833008,
+  "lowreport": 0.025883913040161133
  },
  "sizes": {
-  "dashboard": 130528,
-  "products": 1512218,
-  "search": 4283,
-  "movements": 128487,
-  "lowreport": 23883
+  "dashboard": 188974,
+  "products": 1994626,
+  "search": 5544,
+  "movements": 167203,
+  "lowreport": 36807
  },
- "csv_s": 0.98,
- "csv_bytes": 4402215,
- "pdf_s": 0.03,
+ "csv_s": 0.81606125831604,
+ "csv_bytes": 4702361,
+ "pdf_s": 0.07970571517944336,
  "concurrent": {
   "requests": 100,
   "errors": 0,
-  "median": 0.286,
-  "p95": 0.305,
-  "max": 0.836
+  "median": 0.223,
+  "p95": 0.279,
+  "max": 0.291
  }
 }

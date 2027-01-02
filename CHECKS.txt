@@ -1,5 +1,4 @@
- 55 passed, 0 failed. Separate browser and performance suites were not rerun.
-
+Service-level rule tests
 PASS  ST-01  Receipt increases the balance by exactly the quantity and advances the revision
 PASS  ST-02  Issue larger than the stock is refused and changes nothing
 PASS  ST-03  Zero, negative and decimal quantities are refused
@@ -41,6 +40,8 @@ PASS  TO-01  DEF-03: idle check signs out only after more than the limit, and se
 PASS  TO-02  DEF-03: idle limit defaults to 30 minutes and ignores an invalid stored value
 PASS  OV-01  F02/F08: the overdue list shows only pending items older than the setting, oldest first
 PASS  OV-02  F02/F08: reading the list changes no status or stock; a decided item leaves the list
+
+HTTP tests against http://127.0.0.1:49601/index.php
 PASS  HT-01  Protected pages redirect to sign-in without a session
 PASS  HT-02  Wrong password and inactive accounts are refused
 PASS  HT-03  A Manager posting a receipt directly is denied (403) and no movement is created
@@ -55,3 +56,10 @@ PASS  HT-11  DEF-03: the Administrator sets the idle limit; values outside 5-480
 PASS  HT-12  DEF-03: after the idle limit the next request is signed out and the sign-in page says why
 PASS  HT-13  DEF-06: Download CSV and Save as PDF use the filters on screen, even before Generate report is pressed
 PASS  HT-14  F02/F08: the Manager opens the overdue list from the dashboard; Clerk and Administrator are denied (403)
+PASS  PW-01  Existing data survives the password migration
+PASS  PW-SELF-1  Own password change, validation, session expiry and audit
+PASS  PW-SELF-3  Own password change, validation, session expiry and audit
+PASS  PW-SELF-7  Own password change, validation, session expiry and audit
+PASS  PW-RESET  Temporary password blocks pages and writes until changed, with sign-out allowed
+
+60 passed, 0 failed. The database was reloaded from schema.sql.

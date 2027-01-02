@@ -1,49 +1,58 @@
-Pass  TC-AUTH-01  Signed in and taken to the Stock Clerk dashboard; the menu shows only Clerk items (Movements, Submit count, My adjustment requests) and no Reports.
-Pass  TC-AUTH-04  After Sign out the browser returned to the sign-in page; requesting the Products page again returned HTTP 302 redirect to sign-in.
-Pass  TC-AUTH-05  Back button after sign-out led to the sign-in page; submitting it redirected to sign-in and no movement was saved.
-Pass  TC-AUTH-06  Administrator set a new password; the old password was refused and the new one signed Huda in. No email was needed.
-Pass  TC-AUTH-07  Of 100 wrong passwords (0.5 s), 4 were refused as wrong and 96 were refused because the account was locked (lock after the 5th, 1 minute). The correct password was then refused while locked. 1 lock alert(s) were written to the admin audit and the alert was shown on the Administrator dashboard.
-Pass  TC-ACC-01  Account saved with role Stock Clerk; the new user signed in and saw the Clerk menu.
-Pass  TC-ACC-02  Refused with the message “That email is already used by another account.”; still one account with that email.
-Pass  TC-ACC-04  Tariq's open session showed the Store Manager menu on the next page load, and Receive stock returned 403. The role was then set back.
-Pass  TC-SET-01  Business name appeared in the header at once. Switching the report time zone from Asia/Amman to UTC changed the displayed time of the same movement from “01 Dec 2026 09:55” to “01 Dec 2026 06:55”, while the stored UTC value stayed 2026-12-01 06:55:00. Settings were then set back.
-Pass  TC-SET-02  A made-up time zone and an empty business name were both refused; stored values stayed Asia/Amman and “Furniture Co.”.
-Pass  TC-SET-03  Store Manager and Stock Clerk both received 403 Access denied for Settings.
-Pass  TC-PROD-01  Product FUR-777 saved with quantity 0 and revision 0; it appears in the product list.
-Pass  TC-PROD-03  Quantity field is read-only; a forged request adding quantity=999 saved the other fields but the quantity stayed 10.
-Pass  TC-PROD-05  Stock Clerk received 403 for the product edit and category pages; no change made.
-Pass  TC-CAT-01  Category Garden added, then renamed to Garden furniture.
-Pass  TC-SRCH-01  “chair” returned 3 products (Leather armchair, Office chair, Dining chair), the same as a direct database query.
-Pass  TC-SRCH-02  Code FUR-318 returned exactly one row, Walnut desk.
-Pass  TC-SRCH-03  Living + Low stock returned 2 rows (Linen sofa, Rattan side table), and adding “table” returned 1; both match the database.
-Pass  TC-SRCH-04  “zzzz” showed the message “No products match” and no product rows.
-Pass  TC-IN-01  Message “Receipt saved as movement #23.”. Balance 6 → 10, revision 1 → 2, one movement +4 by Samir.
-Pass  TC-OUT-01  Message “Issue saved as movement #24.”. Balance 8 → 5, revision advanced, movement −3 recorded.
-Pass  TC-OUT-03  Issuing all 5 left exactly 0; a further issue of 1 was refused (“Only 0 in stock, so 1 cannot be issued.”) and the balance stayed 0.
-Pass  TC-OUT-05  Administrator: opening Issue stock and posting the form directly both returned 403; no movement created.
-Pass  TC-OWN-01  My movements listed 9 rows, exactly Samir's own receipts and issues in the database; other users' movements (e.g. opening stock by Huda) were not listed.
-Pass  TC-OWN-02  Clerk received 403 for the movement-history report, the current-stock report and the stock audit.
-Pass  TC-LOW-02  Popup listed 6 products with current and minimum quantities, the same 6 products the database shows below minimum.
-Pass  TC-LOW-03  After Close the popup stayed hidden on later dashboard visits while the low-stock link remained; it appeared again at the next sign-in.
-Pass  TC-LOW-04  After Bookcase fell from 4 to 2 (minimum 3) the popup reappeared in the same session and included Bookcase.
-Pass  TC-LOW-05  Low-stock alerts page listed 7 products, matching the rule quantity < minimum in the database.
-Pass  TC-CNT-08  Samir's My counts shows the approved count with reviewer Rana, decision time and reason “Recounted shelf B, one desk missing”.
-Pass  TC-REQ-10  Huda's My requests did not show Tariq's pending write-off and had no approval buttons; Tariq saw his own 1 request with status Pending and its waiting time.
-Pass  TC-RPT-01  Current-stock report listed 14 active products, the same as the database; quantities matched row by row.
-Pass  TC-RPT-02  Low-stock report listed 7 products, matching quantity < minimum in the database.
-Pass  TC-RPT-05  PDF produced (6 KB). It names the report, the filter Type = Outgoing, the user Rana and the time, and lists the 11 outgoing movements.
-Pass  TC-RPT-07  The product name starting with “=” was written to the CSV as "'=HYPERLINK(""http://x"")", so a spreadsheet shows it as text instead of running it.
-Pass  TC-DASH-01  Dashboard figures ['15', '7', '0', '1'] (active, below minimum, pending counts, pending adjustments) equal the database counts.
-Pass  TC-DASH-02  Review page shows the seeded write-off (07 Dec) first with its waiting time; dashboard warning: “1 review item has waited longer than 2 days. Oldest items are listed first on the review pages.”.
-Pass  TC-ACL-02  Typed the address of all 22 pages as each of the 3 roles (66 requests): every permitted page returned 200 and every other page 403.
-Pass  TC-AUD-01  Stock audit listed 55 entries with user, date and outcome and offers no edit or delete controls; a forged POST changed nothing (27 movements kept).
-Pass  TC-AUD-02  Administrator audit shows sign-ins (including the 100 denied attempts), account and settings changes; the stock audit returned 403 for the Administrator.
-Pass  TC-NF-SEC-01  SQL-injection strings in the sign-in form were refused as wrong credentials; in product search “' OR 1=1 -- ” was treated as text and returned no products. No database error was shown.
-Pass  TC-NF-SEC-02  A product named <script>alert('x')</script> was displayed as plain text for the Manager and the Clerk; no script ran.
-Pass  TC-NF-SEC-03  Admin settings show the idle sign-out field (default 30 minutes). With the limit at 1 minute, after 65 s without activity the next page opened the sign-in page with the message "You were signed out because there was no activity for 1 minute. Please sign in again."; 1 automatic sign-out recorded in the admin audit.
-Pass  TC-NF-DB-01  All 8 passwords are stored as 60-character bcrypt hashes ($2y$); users with the same password have different hashes (salted). No password is readable in the database.
-Pass  TC-NF-INT-01  One receipt of 5 Rattan side tables (was 0, minimum 2) appeared in the movement report, its CSV export and the stock audit, and the product left the low-stock list: the form, stock service, database, reports, export and alerts worked together.
-Pass  TC-NF-UI-01  39 page views at 1440, 820 and 390 px: no page was wider than the screen (no sideways scrolling of the page); wide tables switch to stacked cards on the phone.
-Pass  TC-NF-UI-02  Signed in with the keyboard only (Tab, typing, Enter). Every visible field on Receive, Submit count, Write-off and Products has a linked label.
-Pass  TC-NF-REL-02  Every request made by the pages (HTML, CSS, JavaScript) went to the local server only; no internet fonts, scripts or CDNs, so the app works offline.
-50 pass, 0 fail
+run_at_utc: 31 Dec 2026 21:23 UTC
+base_url: http://127.0.0.1:49601/index.php
+os: Windows-11-10.0.26300-SP0
+php_cli: 8.4.28
+php_web_server: PHP/8.4.28
+db: 10.11.19-MariaDB
+browser: msedge 159.0.4402.55
+
+TC-AUTH-01	Pass	Signed in and taken to the Stock Clerk dashboard; the menu shows only Clerk items (Movements, Submit count, My adjustment requests) and no Reports.
+TC-AUTH-04	Pass	After Sign out the browser returned to the sign-in page; requesting the Products page again returned HTTP 302 redirect to sign-in.
+TC-AUTH-05	Pass	Back button after sign-out led to the sign-in page; submitting it redirected to sign-in and no movement was saved.
+TC-AUTH-06	Pass	Old password refused. The temporary password required replacement before dashboard access.
+TC-AUTH-07	Pass	Of 100 wrong passwords (4.9 s), 4 were refused as wrong and 96 were refused because the account was locked (lock after the 5th, 1 minute). The correct password was then refused while locked. 1 lock alert(s) were written to the admin audit and the alert was shown on the Administrator dashboard.
+TC-ACC-01	Pass	Account saved with role Stock Clerk; the new user signed in and saw the Clerk menu.
+TC-ACC-02	Pass	Refused with the message “That email is already used by another account.”; still one account with that email.
+TC-ACC-04	Pass	Tariq's open session showed the Store Manager menu on the next page load, and Receive stock returned 403. The role was then set back.
+TC-SET-01	Pass	Business name appeared in the header at once. Switching the report time zone from Asia/Amman to UTC changed the displayed time of the same movement from “01 Dec 2026 09:55” to “01 Dec 2026 06:55”, while the stored UTC value stayed 2026-12-01 06:55:00. Settings were then set back.
+TC-SET-02	Pass	A made-up time zone and an empty business name were both refused; stored values stayed Asia/Amman and “Furniture Co.”.
+TC-SET-03	Pass	Store Manager and Stock Clerk both received 403 Access denied for Settings.
+TC-PROD-01	Pass	Product FUR-777 saved with quantity 0 and revision 0; it appears in the product list.
+TC-PROD-03	Pass	Quantity field is read-only; a forged request adding quantity=999 saved the other fields but the quantity stayed 10.
+TC-PROD-05	Pass	Stock Clerk received 403 for the product edit and category pages; no change made.
+TC-CAT-01	Pass	Category Garden added, then renamed to Garden furniture.
+TC-SRCH-01	Pass	“chair” returned 3 products (Leather armchair, Office chair, Dining chair), the same as a direct database query.
+TC-SRCH-02	Pass	Code FUR-318 returned exactly one row, Walnut desk.
+TC-SRCH-03	Pass	Living + Low stock returned 2 rows (Linen sofa, Rattan side table), and adding “table” returned 1; both match the database.
+TC-SRCH-04	Pass	“zzzz” showed the message “No products match” and no product rows.
+TC-IN-01	Pass	Message “Receipt saved as movement #23.”. Balance 6 → 10, revision 1 → 2, one movement +4 by Samir.
+TC-OUT-01	Pass	Message “Issue saved as movement #24.”. Balance 8 → 5, revision advanced, movement −3 recorded.
+TC-OUT-03	Pass	Issuing all 5 left exactly 0; a further issue of 1 was refused (“Only 0 in stock, so 1 cannot be issued.”) and the balance stayed 0.
+TC-OUT-05	Pass	Administrator: opening Issue stock and posting the form directly both returned 403; no movement created.
+TC-OWN-01	Pass	My movements listed 9 rows, exactly Samir's own receipts and issues in the database; other users' movements (e.g. opening stock by Huda) were not listed.
+TC-OWN-02	Pass	Clerk received 403 for the movement-history report, the current-stock report and the stock audit.
+TC-LOW-02	Pass	Popup listed 6 products with current and minimum quantities, the same 6 products the database shows below minimum.
+TC-LOW-03	Pass	After Close the popup stayed hidden on later dashboard visits while the low-stock link remained; it appeared again at the next sign-in.
+TC-LOW-04	Pass	After Bookcase fell from 4 to 2 (minimum 3) the popup reappeared in the same session and included Bookcase.
+TC-LOW-05	Pass	Low-stock alerts page listed 7 products, matching the rule quantity < minimum in the database.
+TC-CNT-08	Pass	Samir's My counts shows the approved count with reviewer Rana, decision time and reason “Recounted shelf B, one desk missing”.
+TC-REQ-10	Pass	Huda's My requests did not show Tariq's pending write-off and had no approval buttons; Tariq saw his own 1 request with status Pending and its waiting time.
+TC-RPT-01	Pass	Current-stock report listed 14 active products, the same as the database; quantities matched row by row.
+TC-RPT-02	Pass	Low-stock report listed 7 products, matching quantity < minimum in the database.
+TC-RPT-05	Pass	PDF produced (6 KB). It names the report, the filter Type = Outgoing, the user Rana and the time, and lists the 11 outgoing movements.
+TC-RPT-07	Pass	The product name starting with “=” was written to the CSV as '=HYPERLINK("http://x"), so a spreadsheet shows it as text instead of running it.
+TC-DASH-01	Pass	Dashboard figures ['15', '7', '0', '1'] (active, below minimum, pending counts, pending adjustments) equal the database counts.
+TC-DASH-02	Pass	Review page shows the seeded write-off (07 Dec) first with its waiting time; dashboard warning: “1 review item has waited longer than 2 days. Oldest items are listed first on the review pages. See the overdue list”.
+TC-ACL-02	Pass	Typed the address of all 24 pages as each of the 3 roles (72 requests): every permitted page returned 200 and every other page 403.
+TC-AUD-01	Pass	Stock audit listed 57 entries with user, date and outcome and offers no edit or delete controls; a forged POST changed nothing (27 movements kept).
+TC-AUD-02	Pass	Administrator audit shows sign-ins (including the 100 denied attempts), account and settings changes; the stock audit returned 403 for the Administrator.
+TC-NF-SEC-01	Pass	SQL-injection strings in the sign-in form were refused as wrong credentials; in product search “' OR 1=1 -- ” was treated as text and returned no products. No database error was shown.
+TC-NF-SEC-02	Pass	A product named <script>alert('x')</script> was displayed as plain text for the Manager and the Clerk; no script ran.
+TC-NF-SEC-03	Pass	Admin settings show the idle sign-out field (default 30 minutes). With the limit at 1 minute, after 65 s without activity the next page opened the sign-in page with the message "You were signed out because there was no activity for 1 minute. Please sign in again."; 1 automatic sign-out recorded in the admin audit.
+TC-NF-DB-01	Pass	All 8 passwords are stored as 60-character bcrypt hashes ($2y$); users with the same password have different hashes (salted). No password is readable in the database.
+TC-NF-INT-01	Pass	One receipt of 5 Rattan side tables (was 0, minimum 2) appeared in the movement report, its CSV export and the stock audit, and the product left the low-stock list: the form, stock service, database, reports, export and alerts worked together.
+TC-NF-UI-01	Pass	39 page views at 1440, 820 and 390 px: no page was wider than the screen (no sideways scrolling of the page); wide tables switch to stacked cards on the phone. Menu check (DEF-04): in 18 role and width combinations (1440, 1100, 900, 820, 768 and 390 px, the phone menu opened) every menu link and Sign out was fully visible and clickable.
+TC-NF-UI-02	Pass	Signed in with the keyboard only (Tab, typing, Enter). Every visible field on Receive, Submit count, Write-off and Products has a linked label.
+TC-NF-REL-02	Pass	Every request made by the pages (HTML, CSS, JavaScript) went to the local server only; no internet fonts, scripts or CDNs, so the app works offline.
+TC-NF-PERF-01	Pass	With 2014 products and 50022 movements, median page times: dashboard 0.034594058990478516 s, products 0.04976153373718262 s, search 0.020673274993896484 s, movement report 0.19614839553833008 s, low-stock report 0.025883913040161133 s. CSV export of all 50022 movements 0.81606125831604 s; filtered Outgoing PDF 0.07970571517944336 s.
+TC-NF-PERF-02	Pass	20 sessions using one Clerk account signed in at once and loaded the dashboard 5 times each (100 requests): 0 errors, median 0.223 s, 95th percentile 0.279 s, slowest 0.291 s.

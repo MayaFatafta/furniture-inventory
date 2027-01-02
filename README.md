@@ -71,7 +71,7 @@ The latest results above come from an assistant-run audit of [build 028d94b](htt
 
 **Access control (TC-ACL-02).** The audit requested each of 24 protected pages as the Stock Clerk, Store Manager and Administrator. All **72 requests** returned the expected response (HTTP 200 for permitted access or 403 for denied access).
 
-**Earlier runs.** [CHECKS.txt](CHECKS.txt) records 55 passing PHP tests. Five additional tests in the audit covered migration, a password change for each of the three roles and a forced change after an administrator reset. [last_plan_run.txt](tests/plan/results/last_plan_run.txt) records an earlier access check of 22 pages across three roles (66 requests).
+See the [PHP test log](CHECKS.txt), [browser test log](tests/plan/results/last_plan_run.txt), [performance results](tests/plan/results/perf.json) and [export checks](export-checks-results.zip). The browser log uses UTC. Its 31 December 2026, 21:23 timestamp corresponds to 1 January 2027, 00:23 in Amman.
 
 Changes made for PHP 8.4: the CSV export writes its own RFC 4180 lines instead of relying on `fputcsv()`'s default escape character (deprecated in 8.4), and the test helper's nullable parameter is declared as `?array`.
 
